@@ -141,6 +141,17 @@ impl Screen {
 }
 
 impl Panel for Screen {
+    /// (Not with the USB mirror: its viewer has no scrolling.)
+    fn scroll_down(&mut self, top: i32, height: i32, rows: i32) -> bool {
+        if cfg!(feature = "screen-mirror") || top < 0 || height <= 0 || top + height > H || rows < 0 || rows >= height {
+            return false;
+        }
+        self.0.scroll_down(top as u16, height as u16, rows as u16);
+        true
+    }
+    fn scroll_reset(&mut self) {
+        self.0.scroll_reset();
+    }
     fn window(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
         // The drawing layer clips before it gets here.
         #[cfg(feature = "screen-mirror")]

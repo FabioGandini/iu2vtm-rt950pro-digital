@@ -1821,7 +1821,8 @@ impl StatusBar {
         // (Ferrite XL: "UP" and "59" in its 16 px bold are 22 px: a wider slot)
         const SAT_W: i32 = if crate::fonts::SBAR_SQUEEZE { 26 } else { 20 };
         // (Ferrite XL: beside DRY, a bench setting, it would run into the clock)
-        if self.sat != 0 && !(crate::fonts::SBAR_SQUEEZE && self.dry) {
+        // (never over the clock: with Bluetooth, GPS and DRY all shown there is no room left for it)
+        if self.sat != 0 && x - SAT_W >= W / 2 + CLOCK_HALF && !(crate::fonts::SBAR_SQUEEZE && self.dry) {
             x -= SAT_W;
             let m = self.sat & SAT_UP;
             let c = if m == SAT_UP { GREEN } else if m <= 60 { AMBER } else { TEXT };

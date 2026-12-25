@@ -50,8 +50,12 @@ pub const NAMES: Kind = Kind { magic: *b"FNMF", file: "names.bin", slot: crate::
 /// region (0x288000): a header ("APSY", 16 B) and 188 icons of 16x16 4-bit grey, the primary table then the alternate.
 pub const SYMBOLS: Kind = Kind { magic: *b"FSYM", file: "aprs-symbols.bin", slot: crate::layout::FONTS.start + 0x8000..crate::layout::FONTS.start + 0x10000 };
 
+/// The HF station schedules ([`crate::hf_stations`]): 96 KB of the fonts region (0x290000), which every installer of
+/// layout 3 lets parts use (what is free below the bootloader's fonts, it doesn't).
+pub const STATIONS: Kind = Kind { magic: *b"FSTN", file: "hf-stations.bin", slot: crate::layout::FONTS.start + 0x10000..crate::layout::FONTS.start + 0x28000 };
+
 /// Every kind, in the order [`mount`]'s bits and the `.ffw`'s parts list them.
-pub const KINDS: [Kind; 5] = [TEXT, LOGO, DICT, NAMES, SYMBOLS];
+pub const KINDS: [Kind; 6] = [TEXT, LOGO, DICT, NAMES, SYMBOLS, STATIONS];
 
 /// A part's header for `body`, as the packer writes it (`build`: the firmware's build ID, at most 16 bytes).
 pub fn header(kind: &Kind, build: &str, body: &[u8]) -> [u8; HEADER] {

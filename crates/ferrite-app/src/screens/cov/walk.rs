@@ -160,6 +160,18 @@ const PLACES: &[Place] = &[
         crate::screens::cw::open(&mut t.app);
         b"CQ CQ DE DL/IU2VTM K ".iter().for_each(|&c| t.app.cw_heard(c));
     }),
+    ("RTTY on 20 m, being read", |t| {
+        t.app.radio.ssb_patch = true;
+        (t.app.set.hf.freq, t.app.set.hf.mode) = (1_408_000, 4);
+        t.open(Dest::HfMode);
+        crate::screens::rtty::open(&mut t.app);
+        b"\x90\xA0\xB0\x83CQ CQ DE Q1ABC\r\nPSE K".iter().for_each(|&c| t.app.cw_heard(c));
+    }),
+    ("the HF stations", |t| {
+        (t.app.set.hf.freq, t.app.set.hf.mode) = (594_000, 2);
+        t.open(Dest::HfMode);
+        crate::screens::hfguide::open(&mut t.app);
+    }),
 ];
 
 const HEARD: &str = "the scope's trigger heard";

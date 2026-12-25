@@ -17,6 +17,12 @@ Ferrite's contributors, from its history and its list · I collaboratori di Ferr
 - **Kārlis Goba** (YL3JG): [ft8_lib](https://github.com/kgoba/ft8_lib), MIT, the protocol tables and references · le tabelle e i riferimenti del protocollo
 - **Joe Taylor** (K1JT), **Steve Franke** (K9AN), **Bill Somerville** (G4WJS) and the [WSJT-X](https://wsjt.sourceforge.io/wsjtx.html) group: authors of FT8 and FT4 · autori di FT8 e FT4
 
+## RTTY, HF stations and waterfall · RTTY, stazioni HF e cascata
+
+- **Mariano Dupont**: [Dipole](https://github.com/marianomd/dipole), commit `4933448a`, [PolyForm Noncommercial 1.0.0](LICENSE.md). From it: the RTTY receiver with its automatic search, the HF station catalogue and the tool that makes it, the scrolling waterfall with its colours, the scope that keeps its picture while tuning. The screens for RTTY and the stations are our own · Da lì vengono: il ricevitore RTTY con la ricerca automatica, il catalogo delle stazioni HF e lo strumento che lo crea, la cascata scorrevole con i suoi colori, lo spettro che conserva l'immagine mentre si sintonizza. Le schermate RTTY e stazioni sono nostre
+- **Eike Bierwirth**: [EiBi](https://www.eibispace.de), the shortwave schedules (season B26) and transmitter sites, free to use and pass on · gli orari delle onde corte (stagione B26) e i siti dei trasmettitori, liberi da usare e ridistribuire
+- [Priyom.org](https://priyom.org): the modes of some utility stations, in Dipole's catalogue · i modi di alcune stazioni di servizio, nel catalogo di Dipole
+
 ## Other parts · Altre parti
 
 - **RAD950** ([RAD950-Mode/rad950](https://github.com/RAD950-Mode/rad950)): the published measurements behind the low-pass filter notice; no code taken · le misure pubblicate da cui nasce l'avviso sul filtro; nessun codice preso
@@ -29,6 +35,6 @@ The complete licences · Le licenze complete: [THIRD-PARTY-LICENSES.md](THIRD-PA
 
 ## VTM Digital
 
-Fabio, **IU2VTM**. FT4, the CW decoder and transmitter, the large FT8 screens, the logo and the CHIRP driver were written with the help of Claude (Anthropic) · FT4, la decodifica e la trasmissione CW, le schermate FT8 grandi, il logo e il driver CHIRP sono stati scritti con l'aiuto di Claude (Anthropic).
+Fabio, **IU2VTM**. FT4, the CW decoder and transmitter, the large FT8 screens, the RTTY and station screens, the logo and the CHIRP driver were written with the help of Claude (Anthropic) · FT4, la decodifica e la trasmissione CW, le schermate FT8 grandi, quelle RTTY e stazioni, il logo e il driver CHIRP sono stati scritti con l'aiuto di Claude (Anthropic).
 
 Something missing or wrong? Open an issue and it will be fixed · Manca qualcosa o c'è un errore? Apri una segnalazione e lo correggo.

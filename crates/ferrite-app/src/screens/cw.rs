@@ -30,7 +30,8 @@ pub(crate) const POWER: [&str; 3] = ["Low", "Mid", "High"];
 /// What the CW screen shows of the band.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CwUi {
-    pub text: [u8; KEPT],
+    /// (also the RTTY screen's, which shows more)
+    pub text: [u8; super::rtty::KEPT],
     pub n: u8,
     /// The speed read (WPM), and how far off the pitch it is (Hz).
     pub wpm: u8,
@@ -45,7 +46,7 @@ pub struct CwUi {
 }
 
 impl CwUi {
-    pub const NEW: CwUi = CwUi { text: [0; KEPT], n: 0, wpm: 0, off: 0, to: Buf::new(), typed: false, sending: 0, ver: 0 };
+    pub const NEW: CwUi = CwUi { text: [0; super::rtty::KEPT], n: 0, wpm: 0, off: 0, to: Buf::new(), typed: false, sending: 0, ver: 0 };
 
     /// The station called, typed (empty: whoever is read again).
     pub(crate) fn call(&mut self, t: &[u8]) {
@@ -83,6 +84,9 @@ impl CwUi {
 impl App {
     /// What the HF receiver's CW decoder gave out (`udsp::cwhf`): a character, its speed or its pitch.
     pub fn cw_heard(&mut self, c: u8) {
+        if matches!(self.screen, Screen::Rtty(_)) {
+            return self.rtty_heard(c); // the two share the way here; only one of them listens
+        }
         let own = self.set.callsign;
         let u = &mut self.radio.cw;
         match c {
@@ -106,6 +110,7 @@ pub struct Cw;
 
 /// From HF mode, in CW.
 pub(crate) fn open(app: &mut App) {
+    app.radio.rtty.n = 0; // its text's room is this screen's
     app.radio.cw.sending = 0;
     app.open_screen(Screen::Cw(Cw));
 }

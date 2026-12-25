@@ -6,7 +6,6 @@ use crate::chan::ChannelStore;
 use crate::settings::SCOPE_TRIGGERS;
 use crate::slot::band_name;
 use crate::App;
-use ferrite_core::msg::{ModeLive, SCOPE_BARS};
 use ferrite_ui::panel::Panel;
 use ferrite_ui::text::Buf;
 use ferrite_ui::widgets as w;
@@ -15,10 +14,8 @@ use ufmt::uwrite;
 /// [`Scope`]'s drawing.
 pub(super) fn render(this: Scope, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
     let step = step_of(app);
-    let (centre, bars, n, sweeps, open) = match cx.live.mode {
-        ModeLive::Scope { centre, bars, n, sweeps, open, .. } => (centre, bars, (n as usize).clamp(1, SCOPE_BARS), sweeps, open),
-        _ => (app.radio.centre, [0; SCOPE_BARS], bars_n(app), 0, false),
-    };
+    let (centre, n) = (app.radio.centre, bars_n(app));
+    let (bars, sweeps, open, own) = window(app, cx.live);
     let bw = (240 / n as i32).max(1);
     let (floor, pk) = floor_peak(&bars[..n]);
     let (lo, hi) = this.scale(floor);
@@ -121,19 +118,12 @@ pub(super) fn render(this: Scope, app: &mut App, lcd: &mut impl Panel, cx: &Cx<i
             }
         });
     }
-    // Waterfall (0 3 1 5): one row per sweep, wrapping, in the bars' scale as it is when the sweep comes in
-    // (SCOPE-6); the next row's place shows dark. Off, its band is
-    // under the taller graph, which the layout change above already blanked.
-    if wf && app.dirty(10, Mix::new().h(&sweeps).get()) {
-        let row = (sweeps as i32) % WF_ROWS;
-        let y = WF_Y + row * WF_ROW;
-        for (i, &v) in bars[..n].iter().enumerate() {
-            lcd.fill(i as i32 * bw, y, bw, WF_ROW, heat(v, lo, hi));
-        }
-        let next = WF_Y + ((row + 1) % WF_ROWS) * WF_ROW;
-        lcd.fill(0, next, 240, WF_ROW, BG);
-    } else if !wf {
+    // Waterfall (0 3 1 5). Off, its band is under the taller graph, which the layout change above already blanked.
+    if wf {
+        waterfall(app, lcd, &bars[..n], sweeps, own, (lo, hi));
+    } else {
         app.forget(10, 1); // turned on again, it paints its row at once
+        app.forget(R_WF_AXIS, 2);
     }
     // The marker box: the marker (or what is being listened to) and its level; the strongest under it.
     let (label, lab_c, f, lv) = match this.listen {

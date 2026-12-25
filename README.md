@@ -4,9 +4,9 @@
 
 # VTM Digital · Radtel RT-950 Pro
 
-**FT8, FT4 and CW on the radio itself**, without a PC or a phone, together with everything [Ferrite v0.9.18](https://github.com/FerriteFW/ferrite) already does. With a **large text** version for those who need it.
+**FT8, FT4, CW and RTTY on the radio itself**, without a PC or a phone, together with everything [Ferrite v0.9.18](https://github.com/FerriteFW/ferrite) already does. With a **large text** version for those who need it.
 
-**[⬇ Download, large text](download/vtm-digital-rt950pro-xl.ffw)** · [Download, normal text](download/vtm-digital-rt950pro.ffw) · [What it adds](#what-it-adds-to-ferrite) · [Screens](#screens) · [FT8 and FT4](#ft8-and-ft4) · [CW](#cw) · [Install](#install)
+**[⬇ Download, large text](download/vtm-digital-rt950pro-xl.ffw)** · [Download, normal text](download/vtm-digital-rt950pro.ffw) · [What it adds](#what-it-adds-to-ferrite) · [Screens](#screens) · [FT8 and FT4](#ft8-and-ft4) · [CW](#cw) · [RTTY](#rtty) · [HF stations](#hf-stations) · [Install](#install)
 
 > [!WARNING]
 > **Not yet tried on a real radio.** So far it has only passed automatic tests and a simulator. Use it at your own risk, make a full backup first, and make the first transmissions into a dummy load.
@@ -21,6 +21,9 @@
 | **FT8** | – | ✅ receive and transmit, automatic contact |
 | **FT4** | – | ✅ receive and transmit |
 | **CW on HF** | decoder | ✅ new decoder for weak signals, transmit, ready messages |
+| **RTTY on HF** | – | ✅ receive: finds the speed and shift by itself |
+| **HF station guide** | – | ✅ who is on the air now, by frequency; `OK` tunes |
+| **Waterfall** | redrawn rows | ✅ scrolls smoothly, finer colours, moves with the knob |
 | **Low-pass filter notice** | – | ✅ below 28 MHz, where harmonics need an outside filter |
 | **CHIRP** | through Ferrite Console | ✅ also a [direct driver](chirp) |
 | **Three slots, scan, scope, APRS, satellites, crossband repeater, GPS** | ✅ | ✅ |
@@ -98,8 +101,45 @@ In HF mode with the CW mode, press `V/M` or `PTT`.
 | `#` | power |
 | `0` | clear |
 
+## RTTY
+
+Receive only. In HF mode with USB or LSB, press `V/M`.
+
+<table>
+<tr>
+<td align="center" valign="top" width="100%"><img src="images/screen-rtty.png" width="240" alt="RTTY"><br><b>RTTY</b><br>The text in large letters, the format found above it</td>
+</tr>
+</table>
+
+| Key | What it does |
+|:--|:--|
+| knob, `▲` / `▼` | tune, 10 and 100 Hz |
+| `◀` / `▶` | automatic, or a fixed speed and shift |
+| `*` | USB / LSB, when the text makes no sense |
+| `OK` | hold the text still |
+| `0` | clear |
+
+## HF stations
+
+In HF mode hold `V/M`, or just press it in AM. Broadcast and utility stations from [EiBi](https://www.eibispace.de)'s schedules, season B26: good **until 28 March 2027**. The clock must be right, or everything is listed.
+
+<table>
+<tr>
+<td align="center" valign="top" width="100%"><img src="images/screen-stations.png" width="240" alt="On the air now"><br><b>On the air now</b><br>Frequency in kHz, language, until when; the one tuned in green</td>
+</tr>
+</table>
+
+| Key | What it does |
+|:--|:--|
+| knob, `▲` / `▼` | choose |
+| `OK` | tune it; the list stays |
+| `◀` / `▶` | previous and next broadcast band |
+| `*` | everything in the schedules, or only what is on the air |
+
+A schedule says who should be transmitting, not that you will hear them.
+
 > [!IMPORTANT]
-> Transmit only where your licence lets you. On 17, 15 and 12 m and on 27 MHz the radio's harmonics are strong: **put a 30 MHz low-pass filter** between radio and antenna.
+> Transmit only where your licence lets you. On 17, 15 and 12 m the radio's harmonics were measured too strong: **put a 30 MHz low-pass filter** between radio and antenna. Nobody has published a measurement on 27 MHz, where the European CB standard allows only 4 nW at the second harmonic: use the filter there too. On 10 m it is a good precaution.
 
 ## Install
 
@@ -128,6 +168,8 @@ This work stands on that of others:
 - [**Ferrite**](https://github.com/FerriteFW/ferrite), by **Alex Harvey** and its contributors: the whole firmware it is built on (v0.9.18, commit `1e48b792`)
 - **[BG7NZL](https://github.com/bg7nzl/ferrite)**: FT8 for the RT-950 Pro
 - **Kārlis Goba**, [ft8_lib](https://github.com/kgoba/ft8_lib), and **Joe Taylor, Steve Franke, Bill Somerville** and the WSJT-X group: the FT8 and FT4 protocols
+- [**Dipole**](https://github.com/marianomd/dipole), by **Mariano Dupont**: the RTTY receiver, the station catalogue and the scrolling waterfall
+- [**EiBi**](https://www.eibispace.de), by **Eike Bierwirth**: the HF schedules
 - [RAD950](https://github.com/RAD950-Mode/rad950): the measurements behind the filter notice
 
 **All the names, one by one: [CREDITS.md](CREDITS.md).**

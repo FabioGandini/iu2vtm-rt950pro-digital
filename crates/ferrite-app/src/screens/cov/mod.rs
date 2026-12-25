@@ -12,6 +12,8 @@ use std::string::String;
 use std::vec::Vec;
 
 mod cw;
+mod hfguide;
+mod rtty;
 mod ft8;
 mod aprs;
 mod browse;

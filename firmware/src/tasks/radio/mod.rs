@@ -398,6 +398,8 @@ struct Radio {
     /// DEC-25: CW decode wanted (0 4 6), the slot the DSP task was last told ([`ferrite_core::msg::CW_NONE`]: none)
     /// and the last slot it decoded, and each slot's text.
     cw_on: bool,
+    /// The RTTY screen listens, with this setup.
+    rtty: Option<u8>,
     cw_sent: u8,
     cw_last: u8,
     cw: [ferrite_core::cwrx::Track; SLOTS],
@@ -469,7 +471,7 @@ struct ScopeRun {
     n: u8,
     dwell_us: u32,
     /// The point measured at the next wait (tuned already), and the raw level of each point last sweep.
-    i: u8,
+    walk: ferrite_core::scopepan::Pass,
     last: [u8; ferrite_core::msg::SCOPE_BARS],
     sweeps: u8,
     started: u32,
@@ -1082,6 +1084,7 @@ fn make(slot: &'static mut core::mem::MaybeUninit<Radio>, bus: I2c) -> &'static 
             decoders_at: None,
             dtmf: [ferrite_core::dtmfrx::Track::NEW; SLOTS],
             cw_on: false,
+            rtty: None,
             cw_sent: ferrite_core::msg::CW_NONE,
             cw_last: 0,
             cw: [ferrite_core::cwrx::Track::NEW; SLOTS],

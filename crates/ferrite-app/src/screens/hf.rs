@@ -41,7 +41,7 @@ pub const FM: u8 = 0;
 const NFM: u8 = 1;
 pub(crate) const AM: u8 = 2;
 pub(crate) const USB: u8 = 3;
-const LSB: u8 = 4;
+pub(crate) const LSB: u8 = 4;
 pub(crate) const CW: u8 = 5;
 const MODE_ORDER: [u8; 5] = [AM, USB, LSB, CW, FM];
 
@@ -987,9 +987,11 @@ impl View for Hf {
                 app.open(Dest::SaveChannel);
                 app.screen = Screen::Save(super::save::Save::hf());
             }
-            // HF-13; hold V/M too (KEY-23: no zones in HF mode)
+            // HF-13. V/M: what the mode reads (CW, RTTY), or in AM and FM, and held in any, the station guide
             (Key::VfoMem, Short) if h.mode == CW => super::cw::open(app),
-            (Key::Slot | Key::VfoMem, Short) | (Key::VfoMem, Long) => app.show_toast(b"Not in HF mode", by_radio!(b"BACK leaves", rm08 = b"EXIT leaves"), false),
+            (Key::VfoMem, Short) if matches!(h.mode, USB | LSB) => super::rtty::open(app),
+            (Key::VfoMem, Short | Long) => super::hfguide::open(app),
+            (Key::Slot, Short) => app.show_toast(b"Not in HF mode", by_radio!(b"BACK leaves", rm08 = b"EXIT leaves"), false),
             (Key::Exit, Short) => app.back(), // HF-4: BACK leaves HF mode, one level back
             _ => {}
         }

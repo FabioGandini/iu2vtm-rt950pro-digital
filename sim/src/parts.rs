@@ -17,6 +17,7 @@ pub fn bodies() -> Vec<(Kind, Vec<u8>)> {
                 b"FDIC" => ferrite_app::words::BODY.to_vec(),
                 b"FNMF" => ferrite_ui::names::body(),
                 // APRS-3.3: the icon set as rendered from tools/aprs-symbols (committed: the release job has no Pillow)
+                b"FSTN" => include_bytes!("../../assets/hf-stations.bin").to_vec(),
                 b"FSYM" => include_bytes!("../../tools/aprs-symbols/aprs-symbols.bin").to_vec(),
                 m => panic!("no body for part {m:?}"),
             };

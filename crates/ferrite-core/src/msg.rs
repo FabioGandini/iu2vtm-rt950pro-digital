@@ -180,6 +180,8 @@ pub enum RadioCmd {
     DtmfRx(bool),
     /// DEC-25: CW decode wanted (0 4 6 on, and nothing that needs the audio capture: DEC-25.4).
     CwRx(bool),
+    /// The RTTY screen listens (its setup's number, [`crate::rtty::SETUPS`]), or None: closed or paused.
+    RttyRx(Option<u8>),
     /// HF mode: enter on a frequency and mode (as [`Param::Mode`]), retune, or leave (HF-3, HF-4). Entering
     /// powers the SI4732 up with the SSB patch and pauses watch, scan, decoders, jobs and beacons; leaving undoes
     /// all of it (HF-8). The receiver follows from frequency and mode (HF-10), and the relay from the receiver:
@@ -458,6 +460,8 @@ pub enum DspCmd {
 pub const CW_NONE: u8 = 0xFF;
 /// [`DspCmd::Cw`]: HF mode's receiver, in CW.
 pub const CW_HF: u8 = 0xF0;
+/// [`DspCmd::Cw`]: HF mode's receiver, in USB or LSB, for RTTY; the low 3 bits [`crate::rtty::SETUPS`]' number.
+pub const RTTY_HF: u8 = 0xE0;
 /// In the characters [`DecoderKind::CwHf`] gives: the speed read (WPM, the low bits), before the text it is of.
 pub const CW_WPM: u8 = 0x80;
 
@@ -478,6 +482,8 @@ pub enum DecoderKind {
     Cw,
     /// Morse from HF mode in CW ([`CW_HF`]): weak signals, `udsp::cwhf`.
     CwHf,
+    /// RTTY from HF mode ([`RTTY_HF`]), with its setup's number.
+    Rtty(u8),
 }
 
 /// The receiver's state now, published by the Radio task, drawn by the UI.

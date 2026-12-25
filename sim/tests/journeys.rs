@@ -19,7 +19,7 @@ use ferrite_sim::simcore::Event;
 fn first_run_setup() {
     let n = if ferrite_core::model::MODEL.id == 2 { 7 } else { 8 };
     let mut r = Radio::blank();
-    r.expect_screen("Setup").expect_text(&format!("1 of {n}")).expect_text("Welcome to Ferrite");
+    r.expect_screen("Setup").expect_text(&format!("1 of {n}")).expect_text("VTM Digital");
     r.run(&format!("press OK; expect text \"2 of {n}\"; expect text \"Your callsign\""));
     if ferrite_ui::fonts::LARGE && ferrite_ui::panel::W < ferrite_ui::panel::H {
         // (Ferrite XL: four of eleven shown under the page's text, Canada first)

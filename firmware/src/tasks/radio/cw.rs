@@ -1,7 +1,7 @@
 //! CW heard (DEC-25): which slot the DSP task's CW decoder listens to, and its characters onto that slot's card.
 
 use super::*;
-use ferrite_core::msg::{DspCmd, CW_HF, CW_NONE};
+use ferrite_core::msg::{DspCmd, CW_HF, CW_NONE, RTTY_HF};
 
 impl Radio {
     /// DEC-25: every tick, while 0 4 6 is on (and nothing needs the capture, DEC-25.4: the UI's `cw_wanted`), the
@@ -18,8 +18,12 @@ impl Radio {
         let mode = self.hf.is_some() || self.sat.is_some() || self.acars.is_some() || self.ft8.is_some() || xb || self.scope.is_some() || self.counter.is_some() || self.tsearch.is_some();
         // HF mode in CW on the SI4732: its own decoder, whatever 0 4 6 says; stopped while keyed (the sidetone).
         let hf = !self.live.tx.keyed && self.hf.is_some_and(|h| h.si && h.mode == 5) && self.si.patched();
+        // the RTTY screen, in USB or LSB: likewise, with its setup
+        let rtty = self.rtty.filter(|_| self.hf.is_some_and(|h| h.si && matches!(h.mode, 3 | 4)) && self.si.patched());
         let want = if hf {
             CW_HF
+        } else if let Some(setup) = rtty {
+            RTTY_HF | setup & 7
         } else if !self.cw_on || mode || self.live.tx.keyed {
             CW_NONE
         } else {
@@ -32,7 +36,7 @@ impl Radio {
             }
         }
         while let Ok(c) = crate::tasks::dsp::CW_RX.try_receive() {
-            if self.cw_last == CW_HF {
+            if self.cw_last >= RTTY_HF {
                 let _ = crate::chan::CW_HF_RX.try_send(c);
                 continue;
             }

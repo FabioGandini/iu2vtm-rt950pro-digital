@@ -12,6 +12,11 @@ pub trait Panel {
     /// `count` pixels of one colour.
     fn push(&mut self, color: u16, count: u32);
     fn push_buf(&mut self, px: &[u16]);
+    /// Move a full-width band down in panel memory. The exposed rows are overwritten by the caller.
+    /// False when unsupported or an overlay covers the band; never moves pixels in that case.
+    fn scroll_down(&mut self, _top: i32, _height: i32, _rows: i32) -> bool { false }
+    /// Restore ordinary addressing before a different screen replaces the scrolling screen.
+    fn scroll_reset(&mut self) {}
     /// The text just drawn into the box (x0, y0)-(x1, y1) inclusive, before its pixels: for the simulator's
     /// end-to-end tests, which read the screen as text. Panels ignore it (the radio's inlines to nothing).
     #[inline(always)]

@@ -209,7 +209,9 @@ fn ram_is_small() {
     // The link's band scope (LINK-84.1: a head's step and bars, 4 bytes): 8 with padding on the RM-08, in what padding
     // there was elsewhere.
     // The CW screen: the text read (110 bytes), the station called, its speed and pitch: 144 with padding.
-    let most = 2664 + 680 + 240 + 160 + 8 + 144 + if cfg!(feature = "bt-audio") { 352 } else { 0 } + if ferrite_core::model::MODEL.id == 2 { 16 } else { 0 };
+    // The RTTY screen: its text is in the CW screen's room, made 34 bytes longer; its setup and state: 48 in all.
+    // The station guide's page (its five rows, the one chosen, its minute): 24 with padding.
+    let most = 2664 + 680 + 240 + 160 + 8 + 144 + 48 + 24 + if cfg!(feature = "bt-audio") { 352 } else { 0 } + if ferrite_core::model::MODEL.id == 2 { 16 } else { 0 };
     assert!(n <= most, "App is {n} bytes");
     let s = core::mem::size_of::<crate::settings::Settings>();
     std::println!("Settings: {s} bytes");

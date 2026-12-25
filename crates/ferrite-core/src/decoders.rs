@@ -35,6 +35,8 @@ pub enum Decoder {
     Cw(udsp::cw::Decoder) = 5,
     /// CW from the HF receiver, while HF mode is in CW with its screen open.
     CwHf(udsp::cwhf::Decoder) = 6,
+    /// RTTY from the HF receiver, while its screen is open.
+    Rtty(crate::rtty::Receiver) = 7,
 }
 
 /// One variant of [`Decoder`] as the language lays it out under `repr(u8)`: the tag, then the decoder.
@@ -148,6 +150,7 @@ impl Decoder {
             (Claim::None, DecoderKind::Dsc) => set_dsc(self),
             (Claim::None, DecoderKind::Cw) => set_cw(self),
             (Claim::None, DecoderKind::CwHf) => set_cwhf(self),
+            (Claim::None, DecoderKind::Rtty(i)) => set_rtty(self, i),
         }
     }
 
@@ -188,6 +191,7 @@ impl Decoder {
             Decoder::Acars(d) => push_acars(d, block, &mut found),
             Decoder::Cw(d) => push_cw(d, block, &mut found),
             Decoder::CwHf(d) => push_cwhf(d, block, &mut found),
+            Decoder::Rtty(d) => push_rtty(d, block, &mut found),
         }
     }
 }
@@ -241,6 +245,23 @@ fn push_cwhf<F: FnMut(Found)>(d: &mut udsp::cwhf::Decoder, block: &[i16], found:
 #[inline(never)]
 fn push_cw<F: FnMut(Found)>(d: &mut udsp::cw::Decoder, block: &[i16], found: &mut F) {
     d.feed(block, &mut |c| found(Found::Cw(c)));
+}
+
+/// In place, as [`put`] says: the receiver is 3 KB.
+#[inline(never)]
+fn set_rtty(d: &mut Decoder, setup: u8) {
+    put::<crate::rtty::Receiver>(d, 7, |s| {
+        s.write(crate::rtty::Receiver::EMPTY);
+    });
+    if let Decoder::Rtty(r) = d {
+        let (config, auto) = crate::rtty::setup(setup);
+        r.reset(config, auto);
+    }
+}
+
+#[inline(never)]
+fn push_rtty<F: FnMut(Found)>(d: &mut crate::rtty::Receiver, block: &[i16], found: &mut F) {
+    d.push(block, |e| crate::rtty::pack(e, |c| found(Found::Cw(c))));
 }
 
 #[inline(never)]
@@ -589,6 +610,8 @@ pub fn wanted(aprs: crate::msg::DecoderKind, cw: u8) -> crate::msg::DecoderKind 
         aprs
     } else if cw == crate::msg::CW_HF {
         DecoderKind::CwHf
+    } else if cw & 0xF8 == crate::msg::RTTY_HF {
+        DecoderKind::Rtty(cw & 7)
     } else if cw != crate::msg::CW_NONE {
         DecoderKind::Cw
     } else {

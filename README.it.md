@@ -4,9 +4,9 @@
 
 # VTM Digital · Radtel RT-950 Pro
 
-**FT8, FT4 e CW direttamente sulla radio**, senza PC né telefono, insieme a tutto quello che [Ferrite v0.9.18](https://github.com/FerriteFW/ferrite) fa già. Con una versione a **testo grande** per chi ne ha bisogno.
+**FT8, FT4, CW e RTTY direttamente sulla radio**, senza PC né telefono, insieme a tutto quello che [Ferrite v0.9.18](https://github.com/FerriteFW/ferrite) fa già. Con una versione a **testo grande** per chi ne ha bisogno.
 
-**[⬇ Scarica, testo grande](download/vtm-digital-rt950pro-xl.ffw)** · [Scarica, testo normale](download/vtm-digital-rt950pro.ffw) · [Novità](#cosa-aggiunge-a-ferrite) · [Schermate](#schermate) · [FT8 e FT4](#ft8-e-ft4) · [CW](#cw) · [Installazione](#installazione)
+**[⬇ Scarica, testo grande](download/vtm-digital-rt950pro-xl.ffw)** · [Scarica, testo normale](download/vtm-digital-rt950pro.ffw) · [Novità](#cosa-aggiunge-a-ferrite) · [Schermate](#schermate) · [FT8 e FT4](#ft8-e-ft4) · [CW](#cw) · [RTTY](#rtty) · [Stazioni HF](#stazioni-hf) · [Installazione](#installazione)
 
 > [!WARNING]
 > **Non ancora provato su una radio vera.** Finora ha superato solo test automatici e simulatore. Usalo a tuo rischio, fai prima un backup completo e le prime trasmissioni su un carico fittizio.
@@ -21,6 +21,9 @@
 | **FT8** | – | ✅ ricezione e trasmissione, collegamento automatico |
 | **FT4** | – | ✅ ricezione e trasmissione |
 | **CW in HF** | decodifica | ✅ nuova decodifica per segnali deboli, trasmissione, messaggi pronti |
+| **RTTY in HF** | – | ✅ ricezione: trova da sola velocità e shift |
+| **Guida alle stazioni HF** | – | ✅ chi è in onda adesso, per frequenza; `OK` la sintonizza |
+| **Cascata** | righe ridisegnate | ✅ scorre in modo fluido, colori più fini, segue la manopola |
 | **Avviso filtro passa-basso** | – | ✅ sotto 28 MHz, dove le armoniche richiedono un filtro esterno |
 | **CHIRP** | tramite Ferrite Console | ✅ anche con [driver diretto](chirp) |
 | **Tre slot, scansione, spettro, APRS, satelliti, ponte crossband, GPS** | ✅ | ✅ |
@@ -98,8 +101,45 @@ In modalità HF con il modo CW, premi `V/M` o `PTT`.
 | `#` | potenza |
 | `0` | cancella |
 
+## RTTY
+
+Solo ricezione. In modalità HF con USB o LSB, premi `V/M`.
+
+<table>
+<tr>
+<td align="center" valign="top" width="100%"><img src="images/screen-rtty.png" width="240" alt="RTTY"><br><b>RTTY</b><br>Il testo a caratteri grandi, sopra il formato trovato</td>
+</tr>
+</table>
+
+| Tasto | Cosa fa |
+|:--|:--|
+| manopola, `▲` / `▼` | sintonia, 10 e 100 Hz |
+| `◀` / `▶` | automatico, oppure velocità e shift fissi |
+| `*` | USB / LSB, se il testo non ha senso |
+| `OK` | ferma il testo |
+| `0` | cancella |
+
+## Stazioni HF
+
+In modalità HF tieni premuto `V/M`, oppure premilo e basta in AM. Emittenti e stazioni di servizio dagli orari di [EiBi](https://www.eibispace.de), stagione B26: valgono **fino al 28 marzo 2027**. L’ora deve essere giusta, altrimenti le elenca tutte.
+
+<table>
+<tr>
+<td align="center" valign="top" width="100%"><img src="images/screen-stations.png" width="240" alt="In onda adesso"><br><b>In onda adesso</b><br>Frequenza in kHz, lingua, fino a che ora; in verde quella sintonizzata</td>
+</tr>
+</table>
+
+| Tasto | Cosa fa |
+|:--|:--|
+| manopola, `▲` / `▼` | scegli |
+| `OK` | la sintonizza; l’elenco resta |
+| `◀` / `▶` | banda di radiodiffusione precedente e successiva |
+| `*` | tutti gli orari, oppure solo chi è in onda |
+
+L’orario dice chi dovrebbe trasmettere, non che lo sentirai.
+
 > [!IMPORTANT]
-> Trasmetti solo dove la tua licenza lo permette. In 17, 15 e 12 m e a 27 MHz le armoniche della radio sono forti: **metti un filtro passa-basso da 30 MHz** tra radio e antenna.
+> Trasmetti solo dove la tua licenza lo permette. In 17, 15 e 12 m le armoniche misurate della radio sono troppo forti: **metti un filtro passa-basso da 30 MHz** tra radio e antenna. A 27 MHz non ci sono misure pubblicate, e la norma europea CB ammette solo 4 nW sulla seconda armonica: usa il filtro anche lì. In 10 m è una buona precauzione.
 
 ## Installazione
 
@@ -128,6 +168,8 @@ Questo lavoro si appoggia a quello di altri:
 - [**Ferrite**](https://github.com/FerriteFW/ferrite), di **Alex Harvey** e dei suoi collaboratori: tutto il firmware di partenza (v0.9.18, commit `1e48b792`)
 - **[BG7NZL](https://github.com/bg7nzl/ferrite)**: l’FT8 per la RT-950 Pro
 - **Kārlis Goba**, [ft8_lib](https://github.com/kgoba/ft8_lib), e **Joe Taylor, Steve Franke, Bill Somerville** e il gruppo WSJT-X: i protocolli FT8 e FT4
+- [**Dipole**](https://github.com/marianomd/dipole), di **Mariano Dupont**: il ricevitore RTTY, il catalogo delle stazioni e la cascata scorrevole
+- [**EiBi**](https://www.eibispace.de), di **Eike Bierwirth**: gli orari HF
 - [RAD950](https://github.com/RAD950-Mode/rad950): le misure da cui nasce l’avviso sul filtro
 
 **Tutti i nomi, uno per uno: [CREDITS.md](CREDITS.md).**

@@ -851,6 +851,8 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
         Screen::Acars(a) => acars_lines(app, cx, &a, d),
         Screen::Ft8(s) => ft8_lines(app, cx, &s, d),
         Screen::Cw(_) => cw_lines(app, cx.live, d),
+        Screen::Rtty(_) => rtty_lines(app, d),
+        Screen::Stations(_) => guide_lines(app, d),
         Screen::Ft8Records(s) => ft8_rec_lines(cx.store.data(), &s, d),
         Screen::Pin(p) => {
             // PIN-2, PIN-3: the heading, a star per digit typed (never the digits), the wait or attempts left
@@ -1285,6 +1287,34 @@ fn cw_lines(app: &App, live: &ferrite_core::msg::LiveAll, d: &mut Desc) {
         kn(l, "tx", live.tx.keyed as u32);
     }
     row(d, 0, b"", &c.text[..c.n as usize], false, false, false);
+}
+
+fn rtty_lines(app: &App, d: &mut Desc) {
+    let u = &app.radio.rtty;
+    if let Some(l) = d.ln() {
+        l.push(b"rtty");
+        let mut f = Buf::<16>::new();
+        screens::lists::mhz_text(app.set.hf.freq, &mut f);
+        kq(l, "freq", f.as_bytes());
+        kq(l, "setup", u.line().as_bytes());
+        kq(l, "state", u.state().0);
+    }
+    for t in app.radio.cw.text[..u.n as usize].split(|&c| c == b'\n') {
+        row(d, 0, b"", t, false, false, false);
+    }
+}
+
+fn guide_lines(app: &App, d: &mut Desc) {
+    let g = &app.radio.guide;
+    if let Some(l) = d.ln() {
+        l.push(b"stations");
+        kq(l, "shown", screens::hfguide::heading(app));
+    }
+    for i in 0..g.n as usize {
+        if let Some(r) = screens::hfguide::row(app, i) {
+            row(d, i as _, r.freq.as_bytes(), r.name.as_bytes(), i == g.sel as usize, false, r.tuned);
+        }
+    }
 }
 
 fn ft8_rec_lines(data: &dyn crate::data::Data, s: &screens::ft8_rec::Ft8Records, d: &mut Desc) {
@@ -1821,6 +1851,8 @@ pub fn id(s: Screen) -> &'static str {
         Screen::Ft8(_) => "Ft8",
         Screen::Ft8Records(_) => "Ft8Records",
         Screen::Cw(_) => "Cw",
+        Screen::Rtty(_) => "Rtty",
+        Screen::Stations(_) => "Stations",
         Screen::Text(_) => "Text",
         Screen::Save(_) => "Save",
         Screen::Confirm(_) => "Confirm",

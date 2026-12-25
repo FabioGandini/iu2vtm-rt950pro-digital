@@ -108,31 +108,85 @@ fn trigger_logs() {
 }
 
 /// SCOPE-6, SCOPE-6.2: on out of the box; each sweep paints one row (3 px on the RT-950) of the levels' colours (on
-/// the bars' scale: autogain's over this noise, -120 to -64 dBm on the RT-950) in the band under the graph's labels
-/// (y 144 to 222 on the RT-950), the row after it dark; after the band's rows (26) it starts at the top. (The short
-/// screen's numbers from the same constants.)
+/// the bars' scale) at the top of the band under the graph's labels, the older rows moving down under it, the oldest
+/// off its end. A repaint of the same sweep adds no row.
 #[test]
 fn waterfall_rows() {
     use scope::{WF_ROW as RH, WF_ROWS as N, WF_Y};
     use ferrite_ui::panel::W;
     let mut t = open();
     assert!(t.app.set.scope_wf, "on by default (decision 533)");
-    let band = |t: &T, c: u16| t.px(WF_Y, WF_Y + N * RH, c);
-    sweep(&mut t, 3, 200, 1, false);
     let bw = (W / scope::bars_n(&t.app) as i32).max(1);
-    assert_eq!(band(&t, scope::heat(200, 40, 40 + scope::AUTO_SPAN)), (bw * RH) as usize, "one row's peak: one bar wide, a row high");
-    assert!(band(&t, scope::heat(40, 40, 40 + scope::AUTO_SPAN)) > 0, "the noise's colour");
-    // Row k of the band holds sweep k (mod N); the one after the newest is background.
-    let row_has = |t: &T, k: i32, c: u16| t.px(WF_Y + RH * k, WF_Y + RH * (k + 1), c);
-    assert_eq!(row_has(&t, 1, scope::heat(200, 40, 40 + scope::AUTO_SPAN)), (bw * RH) as usize, "sweep 1 in row 1");
-    for k in 2..=N as u8 + 1 {
-        sweep(&mut t, k as usize, 200, k, false);
+    let peak = scope::heat(200, 40, 40 + scope::AUTO_SPAN);
+    // where row k (0 the newest) has the peak's colour, as a bar
+    let at = |t: &T, k: i32| {
+        let y = WF_Y + RH * k;
+        let i = (0..W).find(|&x| t.fb.at(x, y) == peak)?;
+        assert_eq!(t.px(y, y + RH, peak), (bw * RH) as usize, "row {k}: one bar wide, a row high");
+        Some(i / bw)
+    };
+    for k in 1..=N + 3 {
+        sweep(&mut t, k as usize, 200, k as u8, false);
+        t.wait(200);
+        for r in 0..N {
+            assert_eq!(at(&t, r), (k - r >= 1).then_some(k - r), "sweep {k}, row {r}");
+        }
     }
-    assert_eq!(row_has(&t, 1, scope::heat(200, 40, 40 + scope::AUTO_SPAN)), (bw * RH) as usize, "sweep N + 1 wrapped to row 1");
-    assert_eq!(row_has(&t, 2, ferrite_ui::gfx::BG), (W * RH) as usize, "the next row's place dark");
-    assert_eq!(row_has(&t, N - 1, scope::heat(200, 40, 40 + scope::AUTO_SPAN)), (bw * RH) as usize, "sweep N - 1 still in the last row");
-    let colours: std::collections::BTreeSet<u16> = (0..=255u8).step_by(8).map(|v| scope::heat(v, 40, 40 + scope::AUTO_SPAN)).collect();
-    assert!(colours.len() >= 5, "dark blue through teal and green to amber: {colours:?}");
+    let colours: std::collections::BTreeSet<u16> = (0..=255u8).map(|v| scope::heat(v, 40, 80)).collect();
+    assert!(colours.len() >= 38, "near black to white in small steps: {}", colours.len());
+}
+
+/// The knob on the scope (Dipole's): the bars move with their frequencies at once, before the radio answers, the
+/// uncovered edge blank; the waterfall keeps its rows; the next sweep's row shows the signal in its new place. A trigger
+/// never fires on a sweep of the old centre.
+#[test]
+fn the_knob_moves_the_picture() {
+    use scope::{WF_ROW as RH, WF_ROWS as N, WF_Y};
+    use ferrite_ui::panel::W;
+    let band = |t: &T, from: i32, to: i32| t.fb.px[((WF_Y + from * RH) * W) as usize..((WF_Y + to * RH) * W) as usize].to_vec();
+    let mut t = open();
+    t.app.set.scope_trig = 1;
+    t.hold(Key::Digit(3));
+    sweep(&mut t, 10, 70, 1, false);
+    sweep(&mut t, 10, 70, 2, false);
+    let (was, c) = (band(&t, 0, N), t.app.radio.centre);
+    let mode = t.live.mode;
+    t.knob(1);
+    assert_eq!(t.app.radio.centre, c + scope::step_of(&t.app) as u32);
+    let (bars, _, _, own) = scope::window(&t.app, &t.live);
+    assert_eq!((bars[9], bars[10], own), (70, 40, false), "the peak one bar to the left, still the old sweep");
+    assert_eq!(bars[scope::bars_n(&t.app) - 1], 0, "the uncovered edge isn't measured yet");
+    assert!(band(&t, 0, N) == was, "the rows stay");
+    t.live.mode = match mode {
+        ModeLive::Scope { centre, bars, n, .. } => ModeLive::Scope { centre, bars, n, sweeps: 3, listen: 0, open: false },
+        m => m,
+    };
+    t.wait(200);
+    assert_eq!(sc(&t).listen, 0, "the old centre's third sweep starts nothing");
+    assert!(band(&t, 0, N) == was, "nor adds a row");
+    sweep(&mut t, 9, 70, 4, false);
+    assert!(band(&t, 1, N) == was[..((N - 1) * RH * W) as usize], "a new row at the top, the rest moved down");
+    // another step: the columns mean something else, the rows go
+    t.tap(Key::Digit(3));
+    t.wait(5_000);
+    sweep(&mut t, 9, 70, 5, false);
+    assert_eq!(t.px(WF_Y + RH, WF_Y + N * RH, scope::heat(70, 40, 40 + scope::AUTO_SPAN)), 0, "the other step's rows went");
+}
+
+/// A popup over the waterfall is never moved with its rows: they wait until it goes.
+#[test]
+fn the_rows_wait_under_a_popup() {
+    use scope::{WF_ROW as RH, WF_ROWS as N, WF_Y};
+    use ferrite_ui::panel::W;
+    let band = |t: &T| t.fb.px[(WF_Y * W) as usize..((WF_Y + N * RH) * W) as usize].to_vec();
+    let mut t = open();
+    sweep(&mut t, 10, 70, 1, false);
+    t.app.show_toast(b"Bars", b"60", false);
+    t.app.toast = t.app.toast.map(|x| crate::Toast { center: true, ..x });
+    t.wait(50);
+    let was = band(&t);
+    sweep(&mut t, 12, 70, 2, false);
+    assert!(band(&t) == was, "nothing moved under the popup");
 }
 
 /// SCOPE-6.1: the waterfall on draws the graph shorter (on the RT-950 72 px high, base at y 122, labels under it);
@@ -329,20 +383,21 @@ fn bars_on_a_manual_scale() {
 }
 
 /// SCOPE-6: each waterfall row is coloured on the scale in effect when its sweep came in: a peak 20 dB over the
-/// noise is amber on a 20 dB scale, a cooler colour on autogain's 56 dB.
+/// noise is white on a 20 dB scale, a cooler colour on autogain's 56 dB.
 #[test]
 fn waterfall_follows_the_scale() {
     let mut t = open();
     sweep(&mut t, 3, 60, 1, false);
     use ferrite_ui::panel::W;
     use scope::{WF_ROW, WF_Y};
+    let top = scope::heat(60, 40, 60);
     let row = |t: &T, k: i32, c: u16| t.px(WF_Y + WF_ROW * k, WF_Y + WF_ROW * (k + 1), c);
-    assert_eq!(row(&t, 1, ferrite_ui::gfx::AMBER), 0, "autogain: not amber");
+    assert_eq!(row(&t, 0, top), 0, "autogain: not the top colour");
     manual(&mut t, 40, 60);
     sweep(&mut t, 3, 60, 2, false);
     let bw = (W / scope::bars_n(&t.app) as i32).max(1);
-    assert_eq!(row(&t, 2, ferrite_ui::gfx::AMBER), (bw * WF_ROW) as usize, "on 40..60: amber");
-    assert_eq!(row(&t, 1, ferrite_ui::gfx::AMBER), 0, "the earlier row as it was");
+    assert_eq!(row(&t, 0, top), (bw * WF_ROW) as usize, "on 40..60: the top colour");
+    assert_eq!(row(&t, 1, top), 0, "the earlier row as it was");
 }
 
 /// SCOPE-8, SCOPE-10: the trigger line is judged on the scale showing: the same peak is over it in autogain and

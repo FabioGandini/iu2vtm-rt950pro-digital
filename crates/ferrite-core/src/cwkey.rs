@@ -156,7 +156,7 @@ impl Keyer {
 
 /// The amateur and CB frequencies (10 Hz units) where this radio's own output filter, made for 28-64 MHz, lets too
 /// much of the second harmonic out: a low-pass filter goes between it and the antenna. Measured by the RAD950
-/// project on an RT-950 Pro: -14 dBc on 17 m, -28 on 15 m, -29 on 12 m, -42 on 10 m.
+/// project on an RT-950 Pro: -14 dBc on 17 m, -28 on 15 m, -29 on 12 m, -42 on 10 m. 27 MHz was not measured: included as a precaution.
 pub fn needs_filter(f: u32) -> bool {
     (1_800_000..2_800_000).contains(&f)
 }

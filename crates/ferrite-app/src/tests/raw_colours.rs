@@ -13,10 +13,8 @@ use std::vec::Vec;
 const ALLOWED: &[(&str, &str, &str)] = &[
     // the scope's spectrum and waterfall: a gradient no theme swaps; night red and the Colour theme keep its levels at
     // each colour's own brightness (DISP-18, SCOPE-6)
-    ("ferrite-app/src/screens/scope.rs", "0 | 1 => rgb565(", "the waterfall's gradient (SCOPE-6, DISP-18)"),
-    ("ferrite-app/src/screens/scope.rs", "2 => rgb565(", "the waterfall's gradient"),
-    ("ferrite-app/src/screens/scope.rs", "3 | 4 => rgb565(", "the waterfall's gradient"),
-    ("ferrite-app/src/screens/scope.rs", "5 | 6 => rgb565(", "the waterfall's gradient"),
+    ("ferrite-app/src/screens/scope.rs", "rgb565(mix(", "the waterfall's gradient (SCOPE-6, DISP-18)"),
+    ("ferrite-app/src/screens/scope.rs", "rgb565(g, g, g)", "the waterfall's levels in the one-ink themes"),
     ("ferrite-app/src/ui/rt950/scope.rs", "rgb565(0x4D, 0x80, 0xC0)", "the spectrum's bars, part of the scope's gradient"),
     ("ferrite-app/src/ui/rt950xl/scope.rs", "rgb565(0x4D, 0x80, 0xC0)", "the spectrum's bars, part of the scope's gradient"),
     ("ferrite-app/src/ui/rm08/scope.rs", "rgb565(0x4D, 0x80, 0xC0)", "the spectrum's bars, part of the scope's gradient"),

@@ -6,9 +6,10 @@
 //! the scale shows top left, grey in autogain, amber by hand (SCOPE-3, SCOPE-8, SCOPE-15).
 //!
 //! Bars are redrawn 40 px at a time when their levels change (SCOPE-7). The waterfall keeps no history in
-//! RAM (SCOPE-6): each sweep paints one row into a band that wraps, the row after it dark. With it on the
-//! graph is drawn shorter to make room for 26 rows (SCOPE-6.1). (The ST7789 hardware scroll is the radio's
-//! later refinement.)
+//! RAM (SCOPE-6): each sweep paints one row at the band's top and the panel scrolls the older ones down in its own
+//! memory. With it on the graph is drawn shorter to make room for 26 rows (SCOPE-6.1). Turning the knob shifts what is
+//! measured already instead of clearing it. The scrolling, the shift and the colours are Dipole's (Mariano Dupont,
+//! github.com/marianomd/dipole), adapted to this scope's scale.
 
 use super::activity::Mode;
 use super::entry::{Entry, EntryFor};
@@ -51,8 +52,11 @@ const GROUPS: usize = 6;
 /// (y 144..222), 19 of 2 px on the short screen.
 pub(crate) const WF_Y: i32 = BASE_WF + 22;
 pub(crate) const WF_ROWS: i32 = (BOX_Y - 2 - WF_Y) / WF_ROW;
-/// Region 8: which layout is on the screen (the waterfall on or off).
+/// Region 8: which layout is on the screen (the waterfall on or off). 14: what the waterfall's columns stand for;
+/// 15: whether it has a row yet.
 const R_LAYOUT: usize = 8;
+pub(crate) const R_WF_AXIS: usize = 14;
+const R_WF_ROWS: usize = 15;
 /// A trigger listen that hears nothing within this gives up and sweeps again (SCOPE-10).
 const TRIGGER_WAIT_MS: u32 = 2000;
 
@@ -380,11 +384,11 @@ impl View for Scope {
     fn knob(self, app: &mut App, d: i32, _: &impl ChannelStore) {
         let (n, step) = (bars_n(app), step_of(app));
         let c = bar_freq(app.radio.centre, step, n, n as i32 / 2 + d);
-        app.radio.centre = c;
-        if self.listen != 0 {
-            listen(app, 0, self.mode);
-            app.screen = Screen::Scope(self.sweeping());
+        if c == app.radio.centre {
+            return;
         }
+        // (a new sweep ends the listening by itself: the old centre isn't tuned again first)
+        app.screen = Screen::Scope(Scope { peak: 255, run: 0, ..self.sweeping() });
         sweep(app, c);
     }
 
@@ -409,6 +413,9 @@ impl View for Scope {
     /// its squelch closes) or log it.
     fn tick(self, app: &mut App, live: &LiveAll) {
         let ModeLive::Scope { centre, bars, n, sweeps, open, .. } = live.mode else { return };
+        if centre != app.radio.centre || n as usize != bars_n(app) {
+            return; // measured before the knob or a setting moved it: no trigger on another frequency
+        }
         let n = (n as usize).clamp(1, SCOPE_BARS);
         let (floor, pk) = floor_peak(&bars[..n]);
         let mut s = Scope { peak: pk.unwrap_or(255), floor, ..self };
@@ -473,17 +480,66 @@ pub fn khz(f: u32, b: &mut Buf<40>) {
     }
 }
 
-/// Waterfall colour for a level on the bars' scale lo to hi (SCOPE-6): dark blue (lo and under, a blank point)
-/// through teal and green to amber (hi and over).
+/// Waterfall colour for a level on the bars' scale lo to hi (SCOPE-6): 41 steps from near black (lo and under) through
+/// purple, blue, cyan, green, yellow, orange and red to white (hi and over); a blank point is the ground.
 pub fn heat(v: u8, lo: u8, hi: u8) -> u16 {
-    let k = if v == 0 { 0 } else { v.saturating_sub(lo) as i32 * 8 / hi.saturating_sub(lo).max(1) as i32 };
-    match k {
-        0 | 1 => rgb565(0x0F, 0x2A, 0x45),
-        2 => rgb565(0x1A, 0x55, 0x80),
-        3 | 4 => rgb565(0x2A, 0x9D, 0xA8),
-        5 | 6 => rgb565(0x5C, 0xD0, 0x9A),
-        _ => AMBER,
+    static RGB: [(u8, u8, u8); 9] = [
+        (2, 3, 18), (35, 12, 100), (0, 55, 210), (0, 190, 235), (20, 220, 100), (250, 225, 20), (255, 120, 10), (240, 30, 30), (255, 255, 255),
+    ];
+    if v == 0 {
+        return BG;
     }
+    let k = (v.saturating_sub(lo) as usize * 40 / hi.saturating_sub(lo).max(1) as usize).min(40);
+    if matches!(ferrite_ui::theme::get(), ferrite_ui::theme::COLOR | ferrite_ui::theme::NIGHT_RED) {
+        let g = (k * 255 / 40) as u8; // one ink: the level as brightness
+        return rgb565(g, g, g);
+    }
+    let i = (k / 5).min(7);
+    let t = k - i * 5;
+    let mix = |a: u8, b: u8| ((a as usize * (5 - t) + b as usize * t) / 5) as u8;
+    let (a, b) = (RGB[i], RGB[i + 1]);
+    rgb565(mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2))
+}
+
+/// The sweep to draw: the one measured, moved to the centre and bars shown now while the radio hasn't caught up with the
+/// knob (never blank for it, never old points under a new axis); and whether it is this window's own.
+pub(crate) fn window(app: &App, live: &LiveAll) -> ([u8; SCOPE_BARS], u8, bool, bool) {
+    let (centre, n) = (app.radio.centre, bars_n(app));
+    let ModeLive::Scope { centre: from, mut bars, n: got, sweeps, open, .. } = live.mode else { return ([0; SCOPE_BARS], 0, false, false) };
+    let same = from == centre && got as usize == n;
+    if got as usize != n || ferrite_core::path::Sel::rx(from) != ferrite_core::path::Sel::rx(centre) {
+        bars.fill(0);
+    } else if from != centre {
+        ferrite_core::scopepan::shift(&mut bars[..n], from, centre, step_of(app) as u32);
+    }
+    (bars, sweeps, open, same)
+}
+
+/// The waterfall's newest row, at its top, the older ones moved down by the panel. Nothing while a popup or the quick
+/// menu is over it (they would move with the rows), nor for a sweep of another window (`own`).
+pub(crate) fn waterfall(app: &mut App, lcd: &mut impl Panel, bars: &[u8], sweeps: u8, own: bool, (lo, hi): (u8, u8)) {
+    let n = bars.len();
+    let axis = Mix::new().h(&(ferrite_core::path::Sel::rx(app.radio.centre) as u8)).h(&n).h(&step_of(app)).get() | 1;
+    let was = app.drawn.hash[R_WF_AXIS];
+    if app.dirty(R_WF_AXIS, axis) && was != 0 && app.drawn.hash[R_WF_ROWS] != 0 {
+        // another step, bar count or receiver: the rows' columns mean something else (the centre alone doesn't clear)
+        lcd.fill(0, WF_Y, W, WF_ROWS * WF_ROW, BG);
+        app.drawn.hash[R_WF_ROWS] = 0;
+    }
+    if !own || bars.iter().all(|&v| v == 0) || app.toast.is_some_and(|t| t.center) || app.qmenu.is_some() {
+        return;
+    }
+    if !app.dirty(10, Mix::new().h(&sweeps).get()) {
+        return;
+    }
+    if app.drawn.hash[R_WF_ROWS] != 0 && !lcd.scroll_down(WF_Y, WF_ROWS * WF_ROW, WF_ROW) {
+        return;
+    }
+    let bw = (W / n as i32).max(1);
+    for (i, &v) in bars.iter().enumerate() {
+        lcd.fill(i as i32 * bw, WF_Y, bw, WF_ROW, heat(v, lo, hi));
+    }
+    app.drawn.hash[R_WF_ROWS] = 1;
 }
 
 /// The home strip's bars (single + scope): 4 px each across the width inside the margins (56 across 224 px on the
@@ -593,17 +649,15 @@ mod floor_tests {
         assert_eq!(bar_h(0, lo, hi), 0, "blank stays blank");
     }
 
-    /// SCOPE-6: waterfall colours follow the scale: min and under (and a blank point) the darkest, max amber; the
-    /// same level is a cooler colour on a wider scale.
+    /// SCOPE-6: waterfall colours follow the scale: min and under the darkest, max and over white, a blank point the
+    /// ground; the same level is a cooler colour on a wider scale.
     #[test]
     fn heat_follows_the_scale() {
-        let dark = heat(0, 40, 96);
-        assert_eq!(heat(40, 40, 96), dark, "min: the darkest");
-        assert_eq!(heat(20, 40, 96), dark, "under min: the darkest");
-        assert_eq!(heat(96, 40, 96), AMBER, "max: amber");
-        assert_eq!(heat(120, 40, 96), AMBER, "over max: amber");
-        let ramp = [rgb565(0x0F, 0x2A, 0x45), rgb565(0x1A, 0x55, 0x80), rgb565(0x2A, 0x9D, 0xA8), rgb565(0x5C, 0xD0, 0x9A), AMBER];
-        let rank = |c: u16| ramp.iter().position(|&r| r == c).unwrap();
+        let (dark, white) = (rgb565(2, 3, 18), rgb565(255, 255, 255));
+        assert_eq!(heat(0, 40, 96), BG);
+        assert_eq!((heat(40, 40, 96), heat(20, 40, 96)), (dark, dark), "min and under");
+        assert_eq!((heat(96, 40, 96), heat(120, 40, 96)), (white, white), "max and over");
+        let rank = |c: u16| (0..=40u8).position(|k| heat(100 + k, 100, 140) == c).unwrap();
         assert!(rank(heat(70, 40, 120)) < rank(heat(70, 40, 80)), "wider: cooler");
     }
 }

@@ -118,7 +118,6 @@ impl Radio {
             RadioCmd::Chime { sound, level } => self.chime(sound, level).await,
             RadioCmd::BootSound { at } => self.boot_sound(at).await,
             RadioCmd::Sweep { centre, step, on } => {
-                self.sweep_hold.clear();
                 self.scope(centre, step, on).await
             }
             RadioCmd::ScopeListen { freq, mode } => self.scope_listen(freq, mode).await,
@@ -309,6 +308,7 @@ impl Radio {
             RadioCmd::Pager(baud) => self.pager.baud = baud, // DEC-23
             RadioCmd::DtmfRx(on) => self.dtmf_on = on,
             RadioCmd::CwRx(on) => self.cw_on = on,
+            RadioCmd::RttyRx(setup) => self.rtty = setup,
             RadioCmd::PermitVol(v) => self.permit_vol = v.clamp(ferrite_core::permit::VOL_MIN, ferrite_core::permit::VOL_MAX),
             RadioCmd::PermitStep { i, hz, ms } => {
                 if let Some(s) = self.permit.get_mut(i as usize) {
@@ -355,7 +355,8 @@ impl Radio {
                 let now = now_ms() as u32;
                 if let Some(sc) = self.scope.as_mut().filter(|sc| sc.listen == 0) {
                     if self.sweep_hold.input(now) {
-                        (sc.i, sc.started, sc.look) = (0, now, 0);
+                        sc.walk = ferrite_core::scopepan::Pass::new(sc.n, None);
+                        (sc.started, sc.look) = (now, 0);
                         self.scope_point();
                     }
                 }

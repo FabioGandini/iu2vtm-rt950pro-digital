@@ -49,6 +49,8 @@ macro_rules! redraw_box {
 pub mod acars;
 pub mod activity;
 pub mod cw;
+pub mod hfguide;
+pub mod rtty;
 pub mod ft8;
 pub mod ft8_rec;
 pub mod advanced;
@@ -256,6 +258,10 @@ pub enum Screen {
     Ft8Records(ft8_rec::Ft8Records),
     /// CW: reading and sending it on HF mode's frequency.
     Cw(cw::Cw),
+    /// RTTY from HF mode in USB or LSB (V/M).
+    Rtty(rtty::Rtty),
+    /// The HF stations on the air (V/M held in HF mode, or V/M in AM).
+    Stations(hfguide::Stations),
 }
 
 /// Runs `$e` with `$s` bound to the screen's state: the one place that lists every variant.
@@ -327,6 +333,8 @@ macro_rules! each {
             Screen::Ft8($s) => $e,
             Screen::Ft8Records($s) => $e,
             Screen::Cw($s) => $e,
+            Screen::Rtty($s) => $e,
+            Screen::Stations($s) => $e,
         }
     };
 }
@@ -659,6 +667,9 @@ impl App {
         }
         let id = core::mem::discriminant(&self.screen);
         let cleared = self.drawn.screen != Some(id);
+        if cleared || !matches!(self.screen, Screen::Scope(_)) || !self.set.scope_wf {
+            lcd.scroll_reset(); // the scope's scrolled waterfall: the panel's rows in their places again
+        }
         if cleared {
             // DISP-29: the content area's background goes in with the screen's first drawing, where nothing else
             // paints (below)

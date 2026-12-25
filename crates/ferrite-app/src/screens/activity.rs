@@ -127,6 +127,10 @@ pub struct RadioUi {
     pub(crate) cw: super::cw::CwUi,
     /// On the air from the CW screen, and the Radio task's refusals seen there.
     pub(crate) cw_tx: bool,
+    /// The RTTY screen's: what was read, and its setup.
+    pub(crate) rtty: super::rtty::RttyUi,
+    /// The station guide's page.
+    pub(crate) guide: super::hfguide::Page,
     pub(crate) cw_refusals: u8,
     /// A channel scan's list still going out to the Radio task ([`crate::chanscan`]), the store's channel version
     /// it was last sent for, and the channel-scanning slots whose list goes again (the channels changed).
@@ -225,6 +229,8 @@ impl RadioUi {
             hf_entry: 0,
             cw: super::cw::CwUi::NEW,
             cw_tx: false,
+            rtty: super::rtty::RttyUi::NEW,
+            guide: super::hfguide::Page::NEW,
             cw_refusals: 0,
             feed: None,
             scan_ver: 0,
@@ -330,8 +336,8 @@ impl App {
                 Screen::Scope(_) | Screen::Probe(_) if self.low_power() => continue,
                 Screen::Scope(_) => Mode::Scope,
                 Screen::Probe(p) => if p.count { Mode::Counter } else { Mode::Tone },
-                Screen::Hf(_) | Screen::Cw(_) | Screen::Crossband(_) | Screen::Sat(_) if self.low_power() => continue, // PWR-24.4 (ferrite#133)
-                Screen::Hf(_) | Screen::Cw(_) => Mode::Hf,
+                Screen::Hf(_) | Screen::Cw(_) | Screen::Rtty(_) | Screen::Stations(_) | Screen::Crossband(_) | Screen::Sat(_) if self.low_power() => continue, // PWR-24.4 (ferrite#133)
+                Screen::Hf(_) | Screen::Cw(_) | Screen::Rtty(_) | Screen::Stations(_) => Mode::Hf,
                 Screen::Sat(_) => Mode::Sat,
                 // ACARS-11: receive only; not in Low Power Mode (PWR-24.4: the capture runs throughout)
                 Screen::Acars(_) if self.low_power() => continue,
@@ -416,6 +422,7 @@ impl App {
     /// change and tick, so every way of leaving a mode (BACK, hold BACK, a timeout, PTT, a setting, a reset) ends
     /// it, and nothing else ever has to remember to.
     pub(crate) fn reconcile_mode(&mut self) {
+        super::rtty::tell(self);
         self.bcast_update(); // BCR-22: which slot (if any) has the broadcast
         let f = self.slot(self.active).freq();
         if self.radio.seen_freq != Some(f) {
