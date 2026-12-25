@@ -1,0 +1,137 @@
+<p align="right"><b>English</b> · <a href="README.it.md">Italiano</a></p>
+
+<p align="center"><img src="images/hero.png" alt="VTM Digital, firmware for the Radtel RT-950 Pro" width="100%"></p>
+
+# VTM Digital · Radtel RT-950 Pro
+
+**FT8, FT4 and CW on the radio itself**, without a PC or a phone, together with everything [Ferrite v0.9.18](https://github.com/FerriteFW/ferrite) already does. With a **large text** version for those who need it.
+
+**[⬇ Download, large text](download/vtm-digital-rt950pro-xl.ffw)** · [Download, normal text](download/vtm-digital-rt950pro.ffw) · [What it adds](#what-it-adds-to-ferrite) · [Screens](#screens) · [FT8 and FT4](#ft8-and-ft4) · [CW](#cw) · [Install](#install)
+
+> [!WARNING]
+> **Not yet tried on a real radio.** So far it has only passed automatic tests and a simulator. Use it at your own risk, make a full backup first, and make the first transmissions into a dummy load.
+
+> [!NOTE]
+> Unofficial build, made from Ferrite and **not supported by the Ferrite project**. Please don't report its problems to them.
+
+## What it adds to Ferrite
+
+|  | Ferrite 0.9.18 | VTM Digital |
+|:--|:--|:--|
+| **FT8** | – | ✅ receive and transmit, automatic contact |
+| **FT4** | – | ✅ receive and transmit |
+| **CW on HF** | decoder | ✅ new decoder for weak signals, transmit, ready messages |
+| **Low-pass filter notice** | – | ✅ below 28 MHz, where harmonics need an outside filter |
+| **CHIRP** | through Ferrite Console | ✅ also a [direct driver](chirp) |
+| **Three slots, scan, scope, APRS, satellites, crossband repeater, GPS** | ✅ | ✅ |
+
+In simulated tests the new CW decoder gets about 3 % of the characters wrong with a signal 6–15 dB over the noise; Ferrite's, on the same signals, more than half.
+
+## Screens
+
+Drawn by the firmware itself in the simulator, large text version, with sample data.
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><img src="images/screen-boot.png" width="240" alt="Start-up"><br><b>Start-up</b><br>The bars light up one after another</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-home.png" width="240" alt="Home"><br><b>Home</b><br>Three slots together, big frequency</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-home-day.png" width="240" alt="Light theme"><br><b>Light theme</b><br>For use in the sun</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><img src="images/screen-scope.png" width="240" alt="Band scope"><br><b>Band scope</b><br>Bars, waterfall and marker</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-hf-am.png" width="240" alt="HF receive"><br><b>HF receive</b><br>AM, SSB and CW</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-scan.png" width="240" alt="Scan"><br><b>Scan</b><br>By zone, band or range</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><img src="images/screen-transmit.png" width="240" alt="Transmit"><br><b>Transmit</b><br>Microphone, time left, battery</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-xb-ready.png" width="240" alt="Crossband repeater"><br><b>Crossband repeater</b><br>With the traffic of the last 30 minutes</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-sat-pass.png" width="240" alt="Satellites"><br><b>Satellites</b><br>Pass, direction and Doppler</td>
+</tr>
+</table>
+
+## FT8 and FT4
+
+`MENU` `0` `3` `9`. One screen for both.
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><img src="images/screen-ft8.png" width="240" alt="FT8"><br><b>FT8</b><br>Who calls you is marked in green</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-ft4.png" width="240" alt="FT4"><br><b>FT4</b><br><code>#</code> goes from one to the other</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-ft8-settings.png" width="240" alt="Settings"><br><b>Settings</b><br>Locator, tone, power, contacts</td>
+</tr>
+</table>
+
+| Key | What it does |
+|:--|:--|
+| `▲` / `▼`, knob | choose a line |
+| `OK` | answer that station |
+| `OK` held | settings |
+| `◀` / `▶` | band |
+| `#` | FT8 / FT4 |
+| `PTT` | call CQ, or stop |
+| second `PTT` | level of the automatic contact |
+| `1` / `*` | FT8: how it searches the band |
+| `0` | clear the list |
+| `BACK` | stop, then leave |
+
+The time must be right: the GPS sets it. Receive on all the bands in the list; **transmit only from 18 MHz up**, which is what the transmitter chip can do.
+
+## CW
+
+In HF mode with the CW mode, press `V/M` or `PTT`.
+
+<table>
+<tr>
+<td align="center" valign="top" width="50%"><img src="images/screen-cw-rx.png" width="240" alt="Receive"><br><b>Receive</b><br>Speed read and distance from the note</td>
+<td align="center" valign="top" width="50%"><img src="images/screen-cw-tx.png" width="240" alt="Transmit"><br><b>Transmit</b><br>A ready message going out</td>
+</tr>
+</table>
+
+| Key | What it does |
+|:--|:--|
+| `PTT` | the key; with paddles, `PTT` dots and side `PTT` dashes |
+| `1` `2` `3` `4` | CQ, call the station, report, 73 |
+| `5` | tune onto the signal |
+| `6` | type the other callsign, otherwise the last one read after DE |
+| `◀` / `▶` | speed |
+| `*` | straight key or paddles |
+| `#` | power |
+| `0` | clear |
+
+> [!IMPORTANT]
+> Transmit only where your licence lets you. On 17, 15 and 12 m and on 27 MHz the radio's harmonics are strong: **put a 30 MHz low-pass filter** between radio and antenna.
+
+## Install
+
+| File | Text |
+|:--|:--|
+| [`vtm-digital-rt950pro-xl.ffw`](download/vtm-digital-rt950pro-xl.ffw) | **large** |
+| [`vtm-digital-rt950pro.ffw`](download/vtm-digital-rt950pro.ffw) | normal |
+
+1. Get [Ferrite Console](https://github.com/FerriteFW/console/releases) and connect the radio with its programming cable.
+2. Let Console make its **full backup** and keep that file: it is the way back to the original firmware.
+3. Under *Install › Advanced*, or *Firmware Update* if Ferrite is already there, tick *Allow unsigned files* and choose the `.ffw` file.
+4. For SSB, CW, FT8 and FT4 on HF the receiver needs its **SSB patch**: Console takes it from your own original Radtel firmware file. Without it HF mode has AM only.
+
+For the **RT-950 Pro** only. The checksums are in [`SHA256SUMS`](download/SHA256SUMS).
+
+**CHIRP:** use [the driver of this firmware](chirp) (*File → Load Module*). The drivers for the original firmware don't work with it.
+
+## Source code
+
+To build: [DEVELOPING.md](DEVELOPING.md); `tools/mkbtf.sh tx xl` for large text, `tools/mkbtf.sh tx` for normal. All of Ferrite's functions are described in [its page](https://github.com/FerriteFW/ferrite).
+
+## Credits
+
+This work stands on that of others:
+
+- [**Ferrite**](https://github.com/FerriteFW/ferrite), by **Alex Harvey** and its contributors: the whole firmware it is built on (v0.9.18, commit `1e48b792`)
+- **[BG7NZL](https://github.com/bg7nzl/ferrite)**: FT8 for the RT-950 Pro
+- **Kārlis Goba**, [ft8_lib](https://github.com/kgoba/ft8_lib), and **Joe Taylor, Steve Franke, Bill Somerville** and the WSJT-X group: the FT8 and FT4 protocols
+- [RAD950](https://github.com/RAD950-Mode/rad950): the measurements behind the filter notice
+
+**All the names, one by one: [CREDITS.md](CREDITS.md).**
+
+Licence: [PolyForm Noncommercial 1.0.0](LICENSE.md), **no commercial use**. Required Notice: Copyright 2026 Alex Harvey (https://ferritefw.dev). The [`chirp`](chirp) folder is GPL v3 or later. The code of this version was written with the help of Claude (Anthropic).
+
+73 de **IU2VTM**
