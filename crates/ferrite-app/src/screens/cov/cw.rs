@@ -85,6 +85,21 @@ fn ptt_is_the_key() {
 }
 
 #[test]
+fn a_refused_key_says_why() {
+    use ferrite_core::txplan::Refusal;
+    let mut t = ready(2_803_000);
+    t.live.tx.refused = Some(Refusal::RelayMismatch);
+    t.live.tx.refusals = 1; // nothing asked for here: nothing said
+    t.wait(50);
+    assert!(!t.toast().contains("relay"), "{}", t.toast());
+    { let now = t.app.now; t.app.key_down(Key::Ptt(PTT_A), now, &t.s); }
+    t.live.tx.refusals = 2;
+    t.wait(50);
+    assert!(t.toast().contains("relay"), "{}", t.toast());
+    assert!(matches!(t.app.screen(), Screen::Cw(_)));
+}
+
+#[test]
 fn never_below_18_mhz() {
     let mut t = ready(703_000);
     let _ = sent(&mut t);

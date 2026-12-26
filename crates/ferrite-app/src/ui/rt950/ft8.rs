@@ -1,13 +1,15 @@
-//! The FT8 and FT4 screen's drawing: the monitor (dial, period bar, waterfall, what was heard) and its settings, in
-//! the biggest text a line of FT8 has room for. Drawn a row at a time on the panel: no band buffer on the stack while
-//! the decoder runs.
+//! The FT8 and FT4 screen's drawing: the monitor (dial, period bar, waterfall, what was heard, where the chosen
+//! station is) and its settings, in the biggest text a line of FT8 has room for. Drawn a row at a time on the panel:
+//! no band buffer on the stack while the decoder runs.
 
 use crate::ft8::{self, Heard, Item};
 use crate::screens::ft8::*;
 use crate::screens::lists::mhz_text;
 use crate::App;
-use ferrite_core::ft8qso::AutoLevel;
+use ferrite_core::country;
+use ferrite_core::ft8qso::{parse_rx_text, AutoLevel};
 use ferrite_core::msg::{Ft8Mode, LiveAll};
+use ferrite_core::sat::look::point16;
 use ferrite_ui::assets::*;
 use ferrite_ui::fonts::{HINT_H, SBAR_H};
 use ferrite_ui::gfx::*;
@@ -23,6 +25,8 @@ const WF_Y: i32 = 48;
 const WF_H: i32 = 32;
 const LIST_Y: i32 = 80;
 const ROW_H: i32 = 27;
+/// Under the list, to the hint bar: where the chosen station is.
+const WHERE_Y: i32 = LIST_Y + ROWS as i32 * ROW_H;
 /// A settings row's.
 const OPT_H: i32 = 34;
 
@@ -55,6 +59,33 @@ pub(crate) fn draw(s: Ft8, app: &mut App, lcd: &mut impl Panel, all: &LiveAll, d
     if app.dirty(R_ROW, Mix::new().h(&s.cur.sel).h(&s.cur.top).h(&n).h(&ver).h(&clock).get()) {
         draw_rows(lcd, s, live, n, clock);
     }
+    let me = ft8::effective_grid4(app, data);
+    if app.dirty(R_HELP, Mix::new().h(&s.cur.sel).h(&n).h(&ver).h(&me).h(&app.set.units).get()) {
+        draw_where(lcd, live.and_then(|l| l.at(s.cur.sel).map(|i| (l, i))), me, app.set.units);
+    }
+}
+
+/// The chosen station's country, and from the square it gave (in this line or an earlier one) how far and which way.
+fn draw_where(lcd: &mut dyn Panel, at: Option<(&ft8::Ft8Live, Item)>, me: Option<[u8; 4]>, units: u8) {
+    lcd.fill(0, WHERE_Y, 240, 320 - HINT_H - WHERE_Y, BG);
+    let Some((live, Item::Heard(h))) = at else { return };
+    let Some(c) = h.country() else { return };
+    let mut way = Buf::<16>::new();
+    let call = parse_rx_text(b"", h.text(), 0, 0).call_de;
+    if let Some((km, deg)) = me.zip(live.grid_of(call.as_bytes())).and_then(|(a, b)| country::path(&a, &b)) {
+        let (d, u) = match units {
+            1 => (km * 1000 / 1609, "mi"),
+            2 => (km * 1000 / 1852, "nm"),
+            _ => (km, "km"),
+        };
+        // in the station's own square, or yours, there is no way to point
+        let _ = if km == 0 { uwrite!(way, "0 {}", u) } else { uwrite!(way, "{} {} {}", d, u, point16(deg)) };
+    }
+    let rw = text4_width(way.as_bytes(), &UI_15B);
+    let room = 224 - if rw == 0 { 0 } else { rw + 8 };
+    let font = if text4_width(c.name.as_bytes(), &UI_15B) <= room { &UI_15B } else { &UI_12B };
+    lcd.text4(8, WHERE_Y + 21, fit(c.name.as_bytes(), font, room), font, AMBER, BG);
+    lcd.text4(232 - rw, WHERE_Y + 21, way.as_bytes(), &UI_15B, TEXT, BG);
 }
 
 /// The dial and the band; the mode, or what is about to be sent.
@@ -106,8 +137,8 @@ fn draw_rows(lcd: &mut dyn Panel, s: Ft8, live: Option<&ft8::Ft8Live>, n: u16, c
         let sel = i == s.cur.sel;
         match live.filter(|_| i < n).and_then(|l| l.at(i)) {
             Some(Item::Heard(h)) => heard(lcd, y, &h, sel),
-            Some(Item::Title(t, len)) => line(lcd, y, &t[..len as usize], b"", SUB, BG, sel),
-            Some(Item::Tx { text, len, .. }) => line(lcd, y, &text[..len as usize], b"TX", AMBER, BG, sel),
+            Some(Item::Title(t, len)) => line(lcd, y, &t[..len as usize], b"", b"", SUB, BG, sel),
+            Some(Item::Tx { text, len, .. }) => line(lcd, y, &text[..len as usize], b"", b"TX", AMBER, BG, sel),
             None if n == 0 && row == 0 => {
                 let t: &[u8] = if clock { b"Listening..." } else { b"Waiting for the time" };
                 lcd.fill(0, y, 240, ROW_H, BG);
@@ -130,11 +161,12 @@ fn heard(lcd: &mut dyn Panel, y: i32, h: &Heard, sel: bool) {
     let mut snr = Buf::<8>::new();
     let v = h.snr.clamp(-99, 99);
     let _ = uwrite!(snr, "{}{}", if v < 0 { "-" } else { "+" }, v.unsigned_abs());
-    line(lcd, y, h.text(), snr.as_bytes(), fg, bg, sel);
+    let code = h.country().map_or("", |c| c.code);
+    line(lcd, y, h.text(), code.as_bytes(), snr.as_bytes(), fg, bg, sel);
 }
 
-/// A row: its text, what it ends with, and under the highlight a bar of the row's own colour.
-fn line(lcd: &mut dyn Panel, y: i32, text: &[u8], end: &[u8], fg: u16, bg: u16, sel: bool) {
+/// A row: its text, the country's code where there is room for it, what it ends with, and under the highlight a bar of the row's own colour.
+fn line(lcd: &mut dyn Panel, y: i32, text: &[u8], code: &[u8], end: &[u8], fg: u16, bg: u16, sel: bool) {
     let (f, b) = if sel { (BLUE_FG, BLUE) } else { (fg, bg) };
     lcd.fill(0, y, 240, ROW_H - 1, b);
     lcd.fill(0, y + ROW_H - 1, 240, 1, LINE);
@@ -147,6 +179,12 @@ fn line(lcd: &mut dyn Panel, y: i32, text: &[u8], end: &[u8], fg: u16, bg: u16, 
     let font = if text4_width(text, &UI_15B) <= room { &UI_15B } else { &UI_12B };
     lcd.text4(8, y + 19, fit(text, font, room), font, f, b);
     lcd.text4(240 - ew, y + 19, end, &UI_15B, f, b);
+    // in a column of its own, left of the widest report
+    let x = 232 - text4_width(b"-15", &UI_15B) - 8 - text4_width(code, &UI_15B);
+    if !code.is_empty() && 8 + text4_width(text, &UI_15B) + 6 <= x {
+        let c = if !sel && fg == TEXT { AMBER } else { f };
+        lcd.text4(x, y + 19, code, &UI_15B, c, b);
+    }
 }
 
 #[inline(never)]

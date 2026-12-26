@@ -21,7 +21,7 @@ use ferrite_ui::panel::Panel;
 use ferrite_ui::text::Buf;
 
 /// Rows of the decoded list a page shows.
-pub(crate) const ROWS: u16 = 8;
+pub(crate) const ROWS: u16 = 7;
 
 pub(crate) const OPT_ROWS: [(&str, &str); 5] = [
     ("Grid", "Your square. Empty: GPS."),

@@ -35,6 +35,7 @@ pub mod ssb;
 pub mod strtab;
 pub mod stuck;
 pub mod counttone;
+pub mod country;
 pub mod dcs;
 pub mod decoders;
 pub mod cwkey;

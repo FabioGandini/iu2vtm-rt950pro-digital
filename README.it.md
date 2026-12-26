@@ -79,6 +79,10 @@ Disegnate dal firmware stesso nel simulatore, versione a testo grande, con dati 
 
 L’ora deve essere giusta: la imposta il GPS. Riceve su tutte le bande dell’elenco; **trasmette solo da 18 MHz in su**, cioè dove arriva il chip di trasmissione.
 
+Accanto a ogni stazione c’è la sigla del **paese** che ha rilasciato il nominativo; sotto la lista, per la riga scelta, il nome, la **distanza** e la direzione. Per la distanza servono il locatore della stazione e il tuo (impostazioni o GPS).
+
+I collegamenti fatti restano nella radio (`OK` tenuto, `5`). Per portarli in un logbook, collega il cavo e apri `esporta-registro.bat` su Windows (scollega prima le altre radio e scegli la porta del cavo), oppure `python3 tools/adif.py`: scrive un file **ADIF** (servono Python e `pip install pyserial`).
+
 ## CW
 
 In modalità HF con il modo CW, premi `V/M` o `PTT`.

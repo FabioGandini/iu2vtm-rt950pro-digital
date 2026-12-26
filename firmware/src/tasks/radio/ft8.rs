@@ -410,6 +410,12 @@ impl Radio {
         let sel_tx = Sel::tx(tx_f);
         let n = sel_tx.chip();
         if on.si {
+            // The way back too, or the guard leaves the antenna on the BK4829 after the frame.
+            if !self.path.relay_room(2, now_ms() as u32) {
+                self.ft8_tx = None;
+                self.ft8_report();
+                return self.refuse(0, Refusal::RelayMismatch);
+            }
             let _ = self.si.mute(true, &mut BusyDelay);
             let mut s = Steps::default();
             if self.path.rx(Rx::Bk(Sel::rx(tx_f)), Cause::HfReceiver, now_ms() as u32, &mut s).is_err() {
@@ -451,7 +457,7 @@ impl Radio {
         self.tx_take(n);
         radio_chip::tx_vernier_setup(&mut self.chip(n), first_tune);
         self.rx_set[n as usize] = None;
-        self.tx.data = Some(0);
+        self.tx.data = Some(power); // REG_36 follows it (`key_chip`)
         self.tx.pa = pa;
         self.tx.fault = false;
         (self.tx.slot, self.tx.dialled) = (0, true);

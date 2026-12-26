@@ -79,6 +79,10 @@ Drawn by the firmware itself in the simulator, large text version, with sample d
 
 The time must be right: the GPS sets it. Receive on all the bands in the list; **transmit only from 18 MHz up**, which is what the transmitter chip can do.
 
+Beside each station is the code of the **country** that issued its call; under the list, for the chosen line, its name, the **distance** and the direction. The distance needs the station's locator and yours (settings or GPS).
+
+The contacts made stay in the radio (`OK` held, `5`). To take them to a logbook, plug in the cable and open `esporta-registro.bat` on Windows (unplug other radios first and choose the cable's port), or run `python3 tools/adif.py`: it writes an **ADIF** file (it needs Python and `pip install pyserial`).
+
 ## CW
 
 In HF mode with the CW mode, press `V/M` or `PTT`.

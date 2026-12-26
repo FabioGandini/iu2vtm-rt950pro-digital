@@ -1,6 +1,6 @@
 //! CW sent from HF mode (its CW screen): the carrier itself keyed on HF mode's frequency, its edges ramped on the PA
 //! drive. The transmitter comes up once for an over and stays up between the elements with the PA off; receive is
-//! back [`cwkey::HANG_US`] after the last one, as the band relay moves twice each time.
+//! back [`cwkey::hang_us`] after the last one, as the band relay moves twice each time.
 
 use super::*;
 use ferrite_core::cwkey::{self, Keyer, Kind, RAMP};
@@ -75,6 +75,13 @@ impl Radio {
         if !self.has(n) {
             return self.refuse(HF_SLOT, Refusal::Locked);
         }
+        // The relay goes there and back: with no room for both, the guard would hold the antenna away from the
+        // receiver after the over.
+        let left = self.path.relay_left(now_ms() as u32);
+        if left < 2 {
+            return self.refuse(HF_SLOT, Refusal::RelayMismatch);
+        }
+        let hang = cwkey::hang_us(left);
         // the antenna from the SI4732 to chip 1's HF path (the relay), before the key-up
         let _ = self.si.mute(true, &mut BusyDelay);
         speaker(false);
@@ -105,7 +112,7 @@ impl Radio {
         self.tx_shows(false, HF_SLOT, None, 0);
         (self.tx.slot, self.tx.dialled) = (HF_SLOT, true);
         let bias = if req.power == 2 { 0x7F } else { 0x57 };
-        let keyer = Keyer::new(kind, wpm, first, 0);
+        let keyer = Keyer::new(kind, wpm, first, hang, 0);
         self.cwtx = Some(CwRun { chip: n, tune, due: 0, keyer, pa, bias, len: len.min(cwkey::TEXT as u8), up: false, on: false, check: 0 });
         let mut st = Steps::default();
         if let Err(r) = self.tx.seq.key(&req, &mut self.path, now_ms() as u32, &mut st) {
@@ -124,7 +131,7 @@ impl Radio {
         speaker(true); // the sidetone (the SI4732 stays muted)
         let now = Instant::now().as_micros();
         if let Some(c) = &mut self.cwtx {
-            (c.keyer, c.due, c.up) = (Keyer::new(kind, wpm, first, now), now, true);
+            (c.keyer, c.due, c.up) = (Keyer::new(kind, wpm, first, hang, now), now, true);
         }
         log(b"cw tx khz ", f / 100);
     }

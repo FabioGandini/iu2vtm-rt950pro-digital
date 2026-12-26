@@ -952,6 +952,12 @@ fn pure_carrier_vernier_setup_and_readback() {
     assert_eq!(bus.last(reg::XTAL), Some(tune.reg3b));
     assert_eq!(bus.last(reg::PA), Some(0x57));
 
+    // High: the same bias as a voice key-up's
+    let mut b = bk();
+    chip::tx_vernier_setup(&mut b, tune);
+    assert_eq!(chip::key_carrier(&mut b, true, tune), Ok(()));
+    assert_eq!(b.release().last(reg::PA), Some(0x7F));
+
     let mut bad = bk();
     chip::tx_vernier_setup(&mut bad, tune);
     let wrong = bk4829::VernierTune { reg3b: tune.reg3b.wrapping_add(1), ..tune };

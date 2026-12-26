@@ -123,7 +123,9 @@ impl Radio {
             return false;
         }
         if let Some(tune) = self.ft8_tx_expect(n).or(self.cwtx.as_ref().filter(|c| c.chip == n).map(|c| c.tune)) {
-            return match radio_chip::key_carrier(&mut self.chip(n), false, tune) {
+            // CW comes up with the PA off and sets REG_36 with each element (`cw_edge`).
+            let high = self.cwtx.is_none() && self.tx.data == Some(2);
+            return match radio_chip::key_carrier(&mut self.chip(n), high, tune) {
                 Ok(()) => true,
                 Err(r) => {
                     log(b"ft8 tx read-back wrong, reg ", r as u32);

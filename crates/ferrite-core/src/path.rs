@@ -332,10 +332,19 @@ impl Path {
         Ok(())
     }
 
+    /// How many more relay switches fit in the guard's minute (SAFE-22).
+    pub fn relay_left(&self, now: u32) -> usize {
+        GUARD_SWITCHES - self.times[..self.nt as usize].iter().filter(|&&t| now.wrapping_sub(t) < GUARD_WINDOW_MS).count()
+    }
+
+    /// Whether `n` more fit, asked before a move that must be able to come back: no alarm.
+    pub fn relay_room(&self, n: usize, now: u32) -> bool {
+        self.relay_left(now) >= n
+    }
+
     /// Whether `n` more relay switches fit in the guard's minute; trips the alarm if not.
     fn room(&mut self, n: usize, now: u32) -> bool {
-        let used = self.times[..self.nt as usize].iter().filter(|&&t| now.wrapping_sub(t) < GUARD_WINDOW_MS).count();
-        if used + n > GUARD_SWITCHES {
+        if !self.relay_room(n, now) {
             self.flags |= F_ALARM;
             return false;
         }
@@ -859,6 +868,28 @@ mod tests {
         // A minute after the first switch there is room again.
         p.rx(Rx::Bk(Sel::HfRx), Cause::ActiveSlot, GUARD_WINDOW_MS + 1, &mut Steps::default()).unwrap();
         assert!(p.relay());
+    }
+
+    /// CW and FT8 on the SI4732 move the relay there and back for each over: asked first for both, the way back is
+    /// always there, and asking trips no alarm.
+    #[test]
+    fn an_over_always_comes_back() {
+        let mut p = Path::new();
+        p.rx(Rx::Bk(Sel::HfRx), Cause::HfReceiver, 0, &mut Steps::default()).unwrap(); // an odd one first
+        p.rx(Rx::Si, Cause::HfReceiver, 0, &mut Steps::default()).unwrap();
+        p.rx(Rx::Bk(Sel::HfRx), Cause::HfReceiver, 0, &mut Steps::default()).unwrap();
+        p.key_up(Sel::HfTx, 0, &mut Steps::default()).unwrap();
+        p.safe(0, &mut Steps::default());
+        let (mut overs, mut t) = (0, 1_000);
+        while p.relay_room(2, t) {
+            p.rx(Rx::Bk(Sel::HfRx), Cause::HfReceiver, t, &mut Steps::default()).unwrap();
+            p.rx(Rx::Si, Cause::HfReceiver, t + 500, &mut Steps::default()).unwrap();
+            assert!(!p.relay(), "on the receiver");
+            (overs, t) = (overs + 1, t + 1_000);
+        }
+        assert!((3..=5).contains(&overs) && p.relay_left(t) < 2, "{overs}");
+        assert!(!p.take_alarm());
+        assert!(p.relay_room(2, t + GUARD_WINDOW_MS), "a minute later");
     }
 
     /// TX-23.1, TX-26, TX-29 (`may_sleep`, TX audit F12): the key-up and unkey plans.

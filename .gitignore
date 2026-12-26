@@ -6,6 +6,7 @@
 .DS_Store
 __pycache__/
 !assets/words/dict.bin
+!assets/hf-stations.bin
 /.claude/worktrees/
 .env
 personal.just

@@ -41,12 +41,14 @@ pub struct CwUi {
     typed: bool,
     /// The message going out (its key; 0 none).
     pub sending: u8,
+    /// A key-up asked for and not answered yet.
+    asked: bool,
     /// Changes with all of the above.
     pub ver: u8,
 }
 
 impl CwUi {
-    pub const NEW: CwUi = CwUi { text: [0; super::rtty::KEPT], n: 0, wpm: 0, off: 0, to: Buf::new(), typed: false, sending: 0, ver: 0 };
+    pub const NEW: CwUi = CwUi { text: [0; super::rtty::KEPT], n: 0, wpm: 0, off: 0, to: Buf::new(), typed: false, sending: 0, asked: false, ver: 0 };
 
     /// The station called, typed (empty: whoever is read again).
     pub(crate) fn call(&mut self, t: &[u8]) {
@@ -112,6 +114,7 @@ pub struct Cw;
 pub(crate) fn open(app: &mut App) {
     app.radio.rtty.n = 0; // its text's room is this screen's
     app.radio.cw.sending = 0;
+    app.radio.cw.asked = false;
     app.open_screen(Screen::Cw(Cw));
 }
 
@@ -148,6 +151,7 @@ fn key_up(app: &mut App, kind: Kind, len: u8, first: u8) {
     let region = txplan::Region::ALL.iter().position(|&r| r == app.set.tx_region()).unwrap_or(0) as u8;
     app.out.push(RadioCmd::TxPlan { tx: app.set.hf.freq, region, extend: app.set.extend_tx, confirmed: false });
     app.out.push(RadioCmd::CwTx { kind, len, wpm: app.set.cw_wpm, power: app.set.cw_power, first });
+    app.radio.cw.asked = true;
     crate::ft8::filter_note(app, app.set.hf.freq);
 }
 
@@ -229,7 +233,7 @@ impl View for Cw {
                 app.text = TextFor::CwCall.current(app, st);
                 app.open_screen(Screen::Text(super::text::Text::new(TextFor::CwCall)));
             }
-            (Key::Digit(0), Short) => app.radio.cw = CwUi { ver: app.radio.cw.ver.wrapping_add(1), sending: app.radio.cw.sending, ..CwUi::NEW },
+            (Key::Digit(0), Short) => app.radio.cw = CwUi { ver: app.radio.cw.ver.wrapping_add(1), sending: app.radio.cw.sending, asked: app.radio.cw.asked, ..CwUi::NEW },
             (Key::Left | Key::Right, Short | Repeat) => {
                 let d = if e.key == Key::Right { 1 } else { -1 };
                 app.set.cw_wpm = (app.set.cw_wpm as i32 + d).clamp(WPM_MIN as i32, WPM_MAX as i32) as u8;
@@ -268,13 +272,20 @@ impl View for Cw {
         }
         if live.tx.refusals != app.radio.cw_refusals {
             // refused by the Radio task: the reason, once
-            if app.radio.cw.sending != 0 || app.radio.cw_tx {
+            if app.radio.cw.sending != 0 || app.radio.cw.asked || app.radio.cw_tx {
                 app.radio.cw.sending = 0;
-                if let Some(r) = live.tx.refused {
-                    transmit::refuse(app, transmit::HF_SLOT, r);
+                match live.tx.refused {
+                    // one frequency for both here: only the relay's guard can say this (SAFE-22)
+                    Some(Refusal::RelayMismatch) => app.show_toast(b"CW", b"relay: wait 1 min", false),
+                    Some(r) => transmit::refuse(app, transmit::HF_SLOT, r),
+                    None => {}
                 }
             }
+            app.radio.cw.asked = false;
             app.radio.cw_refusals = live.tx.refusals;
+        }
+        if on {
+            app.radio.cw.asked = false;
         }
         app.radio.cw_tx = on;
     }

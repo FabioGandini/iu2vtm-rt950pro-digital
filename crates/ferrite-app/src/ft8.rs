@@ -5,10 +5,11 @@
 //! Persistent QSO records live in SPI flash (`FT8_QSO`) through [`crate::data::Data`] and [`Op::PutFt8Qso`].
 
 use core::cell::RefCell;
+use ferrite_core::country::{self, Country};
 use ferrite_core::freq::{mhz, Freq10};
 use ferrite_core::ft8qso::{
     band_id, build_cq_msg, next_tx_slot, parse_grid4, parse_rx_text, AutoLevel, CqState, DecodedMsg, EngineOut,
-    Ft8Engine, QsoCtx, TxResponse, CQ_MAX_REPEATS, TX_DELTA_MAX_HZ, TX_DELTA_MIN_HZ,
+    Ft8Engine, MsgType, QsoCtx, TxResponse, CQ_MAX_REPEATS, TX_DELTA_MAX_HZ, TX_DELTA_MIN_HZ,
 };
 use ferrite_core::ft8tx::{pack_tones, pack_tones_ft4, FT8_TONES, POWER_FT4};
 use ferrite_core::msg::{Ft8DspCfg, Ft8Mode, LiveAll, ModeLive, RadioCmd};
@@ -149,6 +150,12 @@ pub enum Item {
 impl Heard {
     pub fn text(&self) -> &[u8] {
         &self.text[..self.len as usize]
+    }
+
+    /// Who sent it and where that call was issued. None for free text and for calls that aren't known.
+    pub fn country(&self) -> Option<Country> {
+        let meta = parse_rx_text(b"", self.text(), 0, 0);
+        (meta.kind != MsgType::Other).then(|| country::of_call(meta.call_de.as_bytes())).flatten()
     }
 
     /// A CQ, including `CQ DX` and the other directed calls.
@@ -317,6 +324,15 @@ impl Ft8Live {
             KIND_TITLE => Item::Title(m.text, m.len),
             KIND_TX => Item::Tx { hz: m.hz, text: m.text, len: m.len },
             _ => Item::Heard(m.heard()),
+        })
+    }
+
+    /// The square of a station in the list: the newest line it gave one in.
+    pub fn grid_of(&self, call: &[u8]) -> Option<[u8; 4]> {
+        let s = self.0.borrow();
+        s.msg[..s.n as usize].iter().rev().filter(|m| m.kind == KIND_HEARD && m.flags & FLAG_HAS_GRID != 0).find_map(|m| {
+            let meta = parse_rx_text(b"", &m.text[..m.len as usize], 0, 0);
+            (meta.has_grid && meta.call_de.as_bytes() == call).then_some(meta.grid)
         })
     }
 
