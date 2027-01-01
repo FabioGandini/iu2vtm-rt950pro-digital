@@ -219,6 +219,9 @@ impl App {
         if self.rkeys.by == by {
             self.remote_keys_release(now, store);
         }
+        if self.ft8_held.by == by + 1 {
+            crate::ft8::held_end(self, store.data(), ferrite_core::link::ft8::END_SESSION);
+        }
         self.link_scope_end(by); // LINK-84.4
         // LINK-82: the speaker comes back with the cable's session (a head unplugged never leaves it silent)
         #[cfg(feature = "usb-head")]

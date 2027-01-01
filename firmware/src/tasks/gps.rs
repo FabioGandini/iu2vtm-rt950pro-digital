@@ -470,16 +470,21 @@ impl GpsUi {
         let set = app.settings();
         // GPS-7: GPS time sets the clock while "from GPS" is on; the clock keeps running from it after.
         if set.clock_gps {
-            if let Some(u) = g.utc_now() {
-                self.clock = Some((u, now));
+            if let Some((u, ms)) = g.utc_now_ms() {
+                self.clock = Some((u, now.wrapping_sub(u32::from(ms))));
             }
         }
-        let utc = self.clock.map(|(u, at)| u.wrapping_add(now.wrapping_sub(at) / 1000));
+        // the second now, and when it began
+        let from = self.clock.map(|(u, at)| {
+            let d = now.wrapping_sub(at);
+            (u.wrapping_add(d / 1000), now.wrapping_sub(d % 1000))
+        });
+        let utc = from.map(|(u, _)| u);
         // SAT-5: satellite mode's clock (GPS time, else by hand: "time ±1 min") and observer (the fix, else the
         // fixed position).
         let by_gps = set.clock_gps && g.utc_now().is_some();
         let here = g.fix().map(|f| (f.pos.lat, f.pos.lon, f.alt_m));
-        app.sat_clock(utc, by_gps, here);
+        app.sat_clock_from(from, by_gps, here);
         let set = app.settings();
         match utc {
             Some(u) => {

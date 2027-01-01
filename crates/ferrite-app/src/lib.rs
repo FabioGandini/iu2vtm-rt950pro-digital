@@ -447,6 +447,8 @@ pub struct App {
     /// a remote transmission (dead until let go), bits from [`remote::bit`].
     pub(crate) remote: Option<remote::Remote>,
     pub(crate) remote_ended: Option<remote::RemoteEnd>,
+    /// What a phone started on the FT8 screen, and its last word.
+    pub(crate) ft8_held: ft8::Held,
     /// The PTT release in progress is a cut (LINK-20: a remote key-up lost), sent as [`RadioCmd::TxCut`].
     pub(crate) tx_cut: bool,
     /// SAFE-14: the "PTT stuck" popup has shown this power-on.
@@ -682,6 +684,7 @@ impl App {
             vox_bits: 0,
             remote: None,
             remote_ended: None,
+            ft8_held: ft8::Held { by: 0, ended: 0, last: 0 },
             tx_cut: false,
             stuck_shown: false,
             pack_notice_due: false,

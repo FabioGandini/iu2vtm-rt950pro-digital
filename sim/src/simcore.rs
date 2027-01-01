@@ -756,7 +756,7 @@ impl SimCore {
             // Satellite mode (SAT-5): the clock (a fixed day when the simulator's isn't set) and the fix or fixed position.
             let sat_t = if secs < 1_700_000_000 { ferrite_app::sat::SIM_T0 + now / 1000 } else { secs as u32 };
             let here = store.extra.fix.get().map(|f| (f.pos.lat, f.pos.lon, f.alt_m));
-            app.sat_clock(Some(sat_t), true, here);
+            app.sat_clock_from(Some((sat_t, now - now % 1000)), true, here);
             app.tick(now, &radio.live, store);
             app.sstv_sat_tick(store); // as the UI task does every turn (firmware/src/tasks/sstv.rs)
             app.sstv_prepare(store); // SSTV-1: the picture slots read once the screen opened

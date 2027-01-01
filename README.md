@@ -6,7 +6,7 @@
 
 **FT8, FT4, CW and RTTY on the radio itself**, without a PC or a phone, together with everything [Ferrite v0.9.18](https://github.com/FerriteFW/ferrite) already does. With a **large text** version for those who need it.
 
-**[⬇ Download, large text](download/vtm-digital-rt950pro-xl.ffw)** · [Download, normal text](download/vtm-digital-rt950pro.ffw) · [What it adds](#what-it-adds-to-ferrite) · [Screens](#screens) · [FT8 and FT4](#ft8-and-ft4) · [CW](#cw) · [RTTY](#rtty) · [HF stations](#hf-stations) · [Install](#install)
+**[⬇ Download, large text](download/vtm-digital-rt950pro-xl.ffw)** · [Download, normal text](download/vtm-digital-rt950pro.ffw) · [What it adds](#what-it-adds-to-ferrite) · [Screens](#screens) · [FT8 and FT4](#ft8-and-ft4) · [Android app](#android-app) · [CW](#cw) · [RTTY](#rtty) · [HF stations](#hf-stations) · [Install](#install)
 
 > [!WARNING]
 > **Not yet tried on a real radio.** So far it has only passed automatic tests and a simulator. Use it at your own risk, make a full backup first, and make the first transmissions into a dummy load.
@@ -82,6 +82,16 @@ The time must be right: the GPS sets it. Receive on all the bands in the list; *
 Beside each station is the code of the **country** that issued its call; under the list, for the chosen line, its name, the **distance** and the direction. The distance needs the station's locator and yours (settings or GPS).
 
 The contacts made stay in the radio (`OK` held, `5`). To take them to a logbook, plug in the cable and open `esporta-registro.bat` on Windows (unplug other radios first and choose the cable's port), or run `python3 tools/adif.py`: it writes an **ADIF** file (it needs Python and `pip install pyserial`).
+
+## Android app
+
+**[⬇ Download the app](download/vtm-digital-android.apk)** (Android 8 or later)
+
+<p align="center"><img src="images/app.png" width="720" alt="The app: live list, log and map (in Italian; the app is in English too)"></p>
+
+Over Bluetooth it shows what the radio decodes in FT8 and FT4, with country, distance and what you haven't worked yet. You can **answer and call CQ from the phone**, with a large STOP. It keeps the log and a map, saves and imports **ADIF** (FT8CN's too), and tells you when somebody calls you. It uses no internet.
+
+It needs this firmware from the same page as the app, with the radio's Bluetooth on (`MENU` `0` `9` `2` `1`). Set the radio's **PIN lock** too: without it anyone nearby can connect. If the phone goes away, whatever it started stops within 8 seconds. More in [android](android).
 
 ## CW
 

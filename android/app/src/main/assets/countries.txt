@@ -1,0 +1,274 @@
+AD|Andorra|C3
+AE|UAE|A6
+AF|Afghanistan|T6,YA
+AG|Antigua|V2
+AI|Anguilla|VP2E
+AL|Albania|ZA
+AM|Armenia|EK
+AO|Angola|D2-D3
+AR|Argentina|AY-AZ,LO-LW,L2-L9
+AS|American Samoa|KH8,AH8,NH8,WH8
+AT|Austria|OE
+AU|Australia|AX,VH-VN,VZ
+AW|Aruba|P4
+AX|Aland Islands|OH0,OF0,OG0,OI0
+AZ|Azerbaijan|4J-4K
+BA|Bosnia|E7
+BB|Barbados|8P
+BD|Bangladesh|S2-S3
+BE|Belgium|ON-OT
+BF|Burkina Faso|XT
+BG|Bulgaria|LZ
+BH|Bahrain|A9
+BI|Burundi|9U
+BJ|Benin|TY
+BL|St Barthelemy|FJ
+BM|Bermuda|VP9
+BN|Brunei|V8
+BO|Bolivia|CP
+BQ|Bonaire|PJ4
+BQ|Saba, Statia|PJ5-PJ6
+BR|Brazil|PP-PY,ZV-ZZ
+BS|Bahamas|C6
+BT|Bhutan|A5
+BV|Bouvet|3Y
+BW|Botswana|A2,8O
+BY|Belarus|EU-EW
+BZ|Belize|V3
+CA|Canada|CF-CK,CY-CZ,VA-VG,VO,VX-VY,XJ-XO
+CC|Cocos Islands|VK9C
+CD|DR Congo|9O-9T
+CF|Central Africa|TL
+CG|Congo|TN
+CH|Switzerland|HB,HE
+CI|Ivory Coast|TU
+CK|Cook Islands|E5
+CL|Chile|CA-CE,XQ-XR,3G
+CM|Cameroon|TJ
+CN|China|B,XS,3H-3U
+CO|Colombia|HJ-HK,5J-5K
+CR|Costa Rica|TE,TI
+CU|Cuba|CL-CM,CO,T4
+CV|Cape Verde|D4
+CW|Curacao|PJ2
+CX|Christmas I.|VK9X
+CY|Cyprus|5B,C4,H2,P3
+CY|UK bases Cyprus|ZC4
+CZ|Czechia|OK-OL
+DE|Germany|DA-DR,Y2-Y9
+DJ|Djibouti|J2
+DK|Denmark|OU-OW,OZ,5P-5Q
+DM|Dominica|J7
+DO|Dominican Rep.|HI
+DZ|Algeria|7R,7T-7Y
+EC|Ecuador|HC-HD
+EC|Galapagos|HC8,HD8
+EE|Estonia|ES
+EG|Egypt|SU,SSA-SSM,6A-6B
+EH|Western Sahara|S0
+ER|Eritrea|E3
+ES|Spain|AM-AO,EA-EH
+ES|Balearic Is.|EA6,EB6,EC6,ED6,EE6,EF6,EG6,EH6,AM6,AN6,AO6
+ES|Ceuta, Melilla|EA9,EB9,EC9,ED9,EE9,EF9,EG9,EH9,AM9,AN9,AO9
+ET|Ethiopia|ET,9E-9F
+FI|Finland|OF-OI,OJ
+FI|Market Reef|OJ0
+FJ|Fiji|3D2,3DN-3DZ
+FK|Falklands|VP8
+FM|Micronesia|V6
+FO|Faroe Islands|OY
+FR|France|F,HW-HY,TH,TM,TP-TQ,TV-TW
+FR|Corsica|TK
+FR|French overseas|FT,TO,TX
+GA|Gabon|TR
+GB|England|G,M,2E
+GB|United Kingdom|GB
+GB|Scotland|GM,GS,MM,MS,2M
+GB|Wales|GW,GC,MW,MC,2W
+GB|N. Ireland|GI,GN,MI,MN,2I
+GD|Grenada|J3
+GE|Georgia|4L
+GF|French Guiana|FY
+GG|Guernsey|GU,GP,MU,MP,2U
+GH|Ghana|9G
+GI|Gibraltar|ZB2,ZG
+GL|Greenland|OX,XP
+GM|Gambia|C5
+GN|Guinea|3X
+GP|Guadeloupe|FG
+GQ|Eq. Guinea|3C
+GR|Greece|SV-SZ,J4
+GR|Crete|SV9,SW9,SX9,SY9,SZ9,J49
+GR|Dodecanese|SV5,SW5,SX5,SY5,SZ5,J45
+GT|Guatemala|TD,TG
+GU|Guam|KH2,AH2,NH2,WH2
+GW|Guinea-Bissau|J5
+GY|Guyana|8R
+HK|Hong Kong|VR
+HN|Honduras|HQ-HR
+HR|Croatia|9A
+HT|Haiti|HH,4V
+HU|Hungary|HA,HG
+IC|Canary Islands|EA8,EB8,EC8,ED8,EE8,EF8,EG8,EH8,AM8,AN8,AO8
+ID|Indonesia|JZ,PK-PO,YB-YH,7A-7I,8A-8I
+IE|Ireland|EI-EJ
+IL|Israel|4X,4Z
+IM|Isle of Man|GD,GT,MD,MT,2D
+IN|India|AT-AW,VT-VW,8T-8Y
+IN|Andaman Is.|VU4
+IN|Lakshadweep|VU7
+IO|Chagos|VQ9
+IQ|Iraq|HN,YI
+IR|Iran|EP-EQ,9B-9D
+IS|Iceland|TF
+IT|Italy|I
+IT|Sardinia|IS0,IM0
+JE|Jersey|GJ,GH,MJ,MH,2J
+JM|Jamaica|6Y
+JO|Jordan|JY
+JP|Japan|JA-JS,7J-7N,8J-8N
+JP|Ogasawara|JD1
+KE|Kenya|5Y-5Z
+KG|Kyrgyzstan|EX
+KH|Cambodia|XU
+KI|Kiribati|T3
+KM|Comoros|D6
+KN|St Kitts, Nevis|V4
+KP|North Korea|HM,P5-P9
+KR|South Korea|HL,DS-DT,D7-D9,6K-6N
+KW|Kuwait|9K
+KY|Cayman Islands|ZF
+KZ|Kazakhstan|UN-UQ
+LA|Laos|XW
+LB|Lebanon|OD
+LC|St Lucia|J6
+LI|Liechtenstein|HB0,HB3Y,HBL
+LK|Sri Lanka|4P-4S
+LR|Liberia|A8,D5,EL,5L-5M,6Z
+LS|Lesotho|7P
+LT|Lithuania|LY
+LU|Luxembourg|LX
+LV|Latvia|YL
+LY|Libya|5A
+MA|Morocco|CN,5C-5G
+MC|Monaco|3A
+MD|Moldova|ER
+ME|Montenegro|4O
+MF|St Martin|FS
+MG|Madagascar|5R-5S,6X
+MH|Marshall Is.|V7
+MK|North Macedonia|Z3
+ML|Mali|TZ
+MM|Myanmar|XY-XZ
+MN|Mongolia|JT-JV
+MO|Macao|XX
+MP|N. Mariana Is.|KH0,AH0,NH0,WH0
+MQ|Martinique|FM
+MR|Mauritania|5T
+MS|Montserrat|VP2M
+MT|Malta|9H
+MU|Mauritius|3B
+MU|Rodrigues|3B9
+MV|Maldives|8Q
+MW|Malawi|7Q
+MX|Mexico|XA-XI,4A-4C,6D-6J
+MY|Malaysia|9M,9W
+MY|East Malaysia|9M6,9M8,9W6,9W8
+MZ|Mozambique|C8-C9
+NA|Namibia|V5
+NC|New Caledonia|FK
+NE|Niger|5U
+NF|Norfolk Island|VK9N
+NG|Nigeria|5N-5O
+NI|Nicaragua|HT,YN,H6-H7
+NL|Netherlands|PA-PI
+NO|Norway|LA-LN
+NP|Nepal|9N
+NR|Nauru|C2
+NU|Niue|E6
+NZ|New Zealand|ZK-ZM
+OM|Oman|A4
+PA|Panama|HO-HP,H3,H8-H9,3E-3F
+PE|Peru|OA-OC,4T
+PF|Fr. Polynesia|FO
+PG|Papua N. Guinea|P2
+PH|Philippines|DU-DZ,4D-4I
+PK|Pakistan|AP-AS,6P-6S
+PL|Poland|HF,SN-SR,3Z
+PM|St Pierre|FP
+PN|Pitcairn|VP6
+PR|Puerto Rico|KP3-KP4,NP3-NP4,WP3-WP4
+PS|Palestine|E4
+PT|Portugal|CQ-CT
+PT|Azores|CU,CQ8,CR8,CS8,CT8
+PT|Madeira|CQ3,CR3,CS3,CT3,CQ9,CR9,CS9,CT9
+PW|Palau|T8
+PY|Paraguay|ZP
+QA|Qatar|A7
+RE|Reunion|FR
+RO|Romania|YO-YR
+RS|Serbia|YT-YU
+RU|Russia|R,UA-UI
+RW|Rwanda|9X
+SA|Saudi Arabia|HZ,7Z,8Z
+SB|Solomon Is.|H4
+SC|Seychelles|S7
+SD|Sudan|ST,SSN-SSZ,6T-6U
+SE|Sweden|SA-SM,7S,8S
+SG|Singapore|S6,9V
+SH|St Helena|ZD7
+SH|Ascension I.|ZD8
+SH|Tristan Cunha|ZD9
+SI|Slovenia|S5
+SJ|Svalbard|JW
+SJ|Jan Mayen|JX
+SK|Slovakia|OM
+SL|Sierra Leone|9L
+SM|San Marino|T7
+SN|Senegal|6V-6W
+SO|Somalia|T5,6O
+SR|Suriname|PZ
+SS|South Sudan|Z8
+ST|Sao Tome|S9
+SV|El Salvador|HU,YS
+SX|Sint Maarten|PJ7
+SY|Syria|YK,6C
+SZ|Eswatini|3DA-3DM
+TC|Turks, Caicos|VP5,VQ5
+TD|Chad|TT
+TG|Togo|5V
+TH|Thailand|HS,E2
+TJ|Tajikistan|EY
+TL|Timor-Leste|4W
+TM|Turkmenistan|EZ
+TN|Tunisia|TS,3V
+TO|Tonga|A3
+TR|Turkey|TA-TC,YM
+TT|Trinidad|9Y-9Z
+TV|Tuvalu|T2
+TW|Taiwan|BM-BQ,BU-BX
+TZ|Tanzania|5H-5I
+UA|Ukraine|EM-EO,UR-UZ
+UG|Uganda|5X
+UN|United Nations|4U
+US|United States|K,N,W,AA-AK
+US|Alaska|KL,AL,NL,WL
+US|Hawaii|KH6-KH7,AH6-AH7,NH6-NH7,WH6-WH7
+UY|Uruguay|CV-CX
+UZ|Uzbekistan|UJ-UM
+VA|Vatican City|HV
+VC|St Vincent|J8
+VE|Venezuela|YV-YY,4M
+VG|Br. Virgin Is.|VP2V
+VI|US Virgin Is.|KP2,NP2,WP2
+VN|Vietnam|XV,3W
+VU|Vanuatu|YJ
+WF|Wallis, Futuna|FW
+WS|Samoa|5W
+XK|Kosovo|Z6
+XM|Order of Malta|1A
+YE|Yemen|7O
+YT|Mayotte|FH
+ZA|South Africa|ZR-ZU,S8
+ZM|Zambia|9I-9J
+ZW|Zimbabwe|Z2

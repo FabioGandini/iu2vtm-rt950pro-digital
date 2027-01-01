@@ -106,14 +106,28 @@ impl App {
     /// The clock and the position, every tick (SAT-5): UTC seconds (None without a time source), whether that
     /// came from GPS, and the GPS fix or the fixed position (latitude, longitude in 1e-7°, height in m).
     pub fn sat_clock(&mut self, utc: Option<u32>, by_gps: bool, here: Option<(i32, i32, i32)>) {
-        self.sat.utc = utc.map(|u| (u, self.now));
+        self.sat_clock_from(utc.map(|u| (u, self.now)), by_gps, here);
+    }
+
+    /// [`App::sat_clock`] with when that second began, on [`App::tick`]'s clock: FT4's periods begin on half
+    /// seconds, and a transmission started inside a period skips what of it has gone by.
+    pub fn sat_clock_from(&mut self, utc: Option<(u32, u32)>, by_gps: bool, here: Option<(i32, i32, i32)>) {
+        self.sat.utc = utc;
         self.sat.by_gps = by_gps;
         self.sat.here = here;
     }
 
     /// UTC seconds now.
     pub(crate) fn sat_now(&self) -> Option<u32> {
-        self.sat.utc.map(|(u, at)| u.wrapping_add(self.now.wrapping_sub(at) / 1000))
+        self.utc_ms().map(|(u, _)| u)
+    }
+
+    /// UTC now: seconds and the milliseconds into it. The second may have begun after the last tick.
+    pub(crate) fn utc_ms(&self) -> Option<(u32, u16)> {
+        let (u, at) = self.sat.utc?;
+        let d = self.now.wrapping_sub(at);
+        let d = if d > u32::MAX / 2 { 0 } else { d };
+        Some((u.wrapping_add(d / 1000), (d % 1000) as u16))
     }
 
     /// Out of line: called from about 60 places, each inlined copy cost more than the call.

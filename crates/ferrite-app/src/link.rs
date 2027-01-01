@@ -692,6 +692,7 @@ impl Session {
             msg::FIXED_POS => fixed_pos(app, p, &mut o), // LINK-76
             msg::ACARS => acars(app, st, live, p, &mut o), // LINK-77
             msg::SCOPE => self.scope(app, live, now, p, &mut o), // LINK-84
+            msg::FT8 => ft8::request(app, st, self.by, now, p, &mut o),
             msg::BEACON if !p.is_empty() => Status::BadArg,
             msg::BEACON => match crate::screens::opts::send_beacon(app, st) {
                 Ok(()) => Status::Ok,
@@ -2291,6 +2292,7 @@ fn apply<S: ChannelStore>(app: &mut App, st: &S, w: u8, idx: u16, rec: &[u8], o:
 }
 
 pub mod lists;
+mod ft8;
 mod scope;
 pub mod state;
 mod sub;

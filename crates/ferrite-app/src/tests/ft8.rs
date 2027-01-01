@@ -817,3 +817,30 @@ fn ft4_cq_and_the_answer() {
     assert_eq!((at, power & POWER_FT4), (30, POWER_FT4));
     assert!(is(&buf, "DL1ABC IU2VTM -07"));
 }
+
+/// The clock told again and again between turns of any length, as the radio does, keeps its milliseconds and never goes
+/// back: FT4's odd periods begin on the half second, each once.
+#[test]
+fn ft4_periods_begin_on_the_half_second() {
+    let (mut t, st) = (T::new(), store());
+    let proto = Ft8Mode::Ft4.proto();
+    let t0 = 1_800_000_000u32; // a whole minute
+    let (mut now, mut last, mut i) = (0u32, 0u64, 0usize);
+    while now < 120_000 {
+        // after the last turn and before the next one
+        let told = now + [3, 90, 1, 0, 40][i % 5];
+        t.app.sat_clock_from(Some((t0 + told / 1000, told - told % 1000)), true, None);
+        now = told + [2, 5, 160, 1, 30, 7, 1][i % 7];
+        t.app.now = now;
+        i += 1;
+        let (sec, ms) = ft8::utc_clock(&t.app, st.data());
+        let (slot, into) = proto.at(sec, ms);
+        assert_eq!((slot & 1, into), (now / 7_500 & 1, now % 7_500), "at {now}");
+        let at = u64::from(sec) * 1000 + u64::from(ms);
+        assert!(at > last, "back at {now}");
+        last = at;
+    }
+    // told of a second that began after the last turn
+    t.app.sat_clock_from(Some((t0 + 500, now + 20)), true, None);
+    assert_eq!(ft8::utc_clock(&t.app, st.data()), (t0 + 500, 0));
+}

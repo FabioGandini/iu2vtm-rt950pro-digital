@@ -110,6 +110,10 @@ pub(crate) fn on_ptt(s: Ft8, app: &mut App, ptt: u8, down: bool, data: &dyn crat
     if !down || s.opt != 0 || app.qmenu.is_some() || app.remote_tx_refused() {
         return;
     }
+    // A person's PTT stops what a phone started, and does nothing else until it is pressed again.
+    if ft8::held_end(app, data, ferrite_core::link::ft8::END_RADIO) {
+        return;
+    }
     match ptt {
         PTT_A => ft8::on_ptt_a(s, app, data),
         PTT_B => ft8::on_ptt_b(app, data),
@@ -127,36 +131,21 @@ fn on_key(s: Ft8, app: &mut App, e: KeyEvent, st: &impl ChannelStore) {
     match (e.key, e.press) {
         (Key::Up | Key::Down, Short | Repeat) => on_knob(s, app, if e.key == Key::Up { -1 } else { 1 }, data),
         (Key::Left | Key::Right, Short | Repeat) => {
-            if s.tx {
-                app.out.push(RadioCmd::Ft8Tx { elapsed_ms: 0, audio_hz: 0, power: 0 });
-            }
-            if let Some(live) = data.ft8() {
-                live.cancel_all();
-            }
+            ft8::held_end(app, data, ferrite_core::link::ft8::END_RADIO);
             let d = if e.key == Key::Left { -1 } else { 1 };
             let band = (s.band as i32 + d).rem_euclid(ft8::BANDS.len() as i32) as u8;
-            // Every band starts on USB. The decoder slot resets with the dial.
-            put(app, Ft8 { band, lsb: false, tx: false, ..s });
-            ft8::bump_seq(app, data);
-            ft8::retitle(app, data);
-            send_rx(app);
+            ft8::set_dial(app, data, band, s.mode);
         }
-        (Key::Menu, Short) => {
+        // LINK-19: a remote OK never transmits; a phone answers with the link's own FT8 request, which it must hold
+        (Key::Menu, Short) if !app.remote_tx_refused() => {
+            app.ft8_held = ft8::Held::default(); // a person's contact from here on
             ft8::on_click_row(s, app, data);
         }
         // FT8 or FT4: each has its own dial on the band, and its own periods
         (Key::Hash, Short) => {
-            if s.tx {
-                app.out.push(RadioCmd::Ft8Tx { elapsed_ms: 0, audio_hz: 0, power: 0 });
-            }
-            if let Some(live) = data.ft8() {
-                live.cancel_all();
-            }
+            ft8::held_end(app, data, ferrite_core::link::ft8::END_RADIO);
             let mode = if s.mode == Ft8Mode::Ft4 { Ft8Mode::Stream } else { Ft8Mode::Ft4 };
-            put(app, Ft8 { mode, tx: false, primed: false, ..s });
-            ft8::bump_seq(app, data);
-            ft8::retitle(app, data);
-            send_rx(app);
+            ft8::set_dial(app, data, s.band, mode);
         }
         // FT8's decoder: the whole band as it comes, or a part of it searched deeper
         (Key::Digit(1), Short) if s.mode != Ft8Mode::Ft4 => {
@@ -198,7 +187,9 @@ fn on_key(s: Ft8, app: &mut App, e: KeyEvent, st: &impl ChannelStore) {
             ft8::bump_seq(app, data);
         }
         (Key::Exit, Short) => {
-            if s.tx {
+            if ft8::held_end(app, data, ferrite_core::link::ft8::END_RADIO) {
+                // what a phone started is stopped whole, its auto level too
+            } else if s.tx {
                 app.out.push(RadioCmd::Ft8Tx { elapsed_ms: 0, audio_hz: 0, power: 0 });
                 if let Some(live) = data.ft8() {
                     live.cancel_all();

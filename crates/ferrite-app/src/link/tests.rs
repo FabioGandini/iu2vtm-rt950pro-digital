@@ -2972,3 +2972,427 @@ fn ft8_cfg_and_qso_read_and_write_over_link() {
     assert_eq!(r0, newer);
     assert_eq!(r1, older);
 }
+
+// ---- FT8 from the phone ----
+
+impl Pc {
+    /// The FT8 screen on 15 m with the clock set and a CQ heard, its line chosen.
+    fn ft8() -> Self {
+        use ferrite_core::uft8;
+        let mut pc = Pc::tx();
+        pc.app.set.set_callsign(b"IU2VTM");
+        pc.app.set.ft8_grid = crate::settings::Text(*b"JN45\0\0");
+        pc.app.open(crate::screens::nav::Dest::Ft8);
+        pc.app.sat_clock(Some(1_800_000_000), false, None);
+        pc.pass(50, &LiveAll::default());
+        for _ in 0..2 {
+            pc.key(Key::Right);
+        }
+        let _ = uft8::NoHash;
+        pc.hear("CQ DL1ABC JO62", 9_000);
+        pc.cmds();
+        pc
+    }
+
+    fn hear(&mut self, text: &str, hz: u16) {
+        use ferrite_core::uft8;
+        let p = uft8::encode_message(text, &mut uft8::NoHash).unwrap();
+        self.app.ft8_heard(&self.st, &p, hz, -10, 6, 10);
+    }
+
+    fn ft8_ask(&mut self, p: &[u8]) -> Ft8Head {
+        let (s, a) = self.ask(msg::FT8, p);
+        assert_eq!(s, 0, "{}", std::string::String::from_utf8_lossy(&a));
+        Ft8Head::of(a)
+    }
+
+    /// The reason a request is refused for.
+    fn ft8_no(&mut self, p: &[u8]) -> std::string::String {
+        let (s, a) = self.ask(msg::FT8, p);
+        assert_eq!(s, Status::Invalid as u8);
+        text(&a).into()
+    }
+
+    fn sent(&mut self) -> bool {
+        self.cmds().iter().any(|c| matches!(c, RadioCmd::Ft8Tx { elapsed_ms, audio_hz, .. } if (*elapsed_ms, *audio_hz) != (0, 0)))
+    }
+
+    fn ft8_busy(&self) -> bool {
+        crate::ft8::view(&self.app).is_some_and(|s| s.tx) || self.st.data().ft8().unwrap().has_pending_or_target()
+    }
+}
+
+/// LINK-19: a remote OK on a station never answers it; the radio's own OK does.
+#[test]
+fn remote_ok_never_answers_ft8() {
+    let mut pc = Pc::ft8();
+    let ok = ferrite_core::keys::code(Key::Menu).unwrap();
+    assert_eq!(pc.ask(msg::KEY, &[ok, key::SHORT]).0, 0);
+    pc.pass(20_000, &LiveAll::default());
+    assert!(!pc.ft8_busy(), "a remote OK never transmits");
+    assert!(!pc.cmds().iter().any(|c| matches!(c, RadioCmd::Ft8Tx { .. })));
+    pc.hear("CQ EA4XYZ IN80", 12_000);
+    pc.key(Key::Menu);
+    assert!(pc.ft8_busy(), "the radio's own OK answers");
+}
+
+/// An answer's head, and its rows: (number, flags, text).
+struct Ft8Head {
+    flags: u16,
+    band: u8,
+    ft4: bool,
+    auto: u8,
+    cq: u8,
+    ended: u8,
+    call: std::string::String,
+    next: u32,
+    rows: Vec<(u32, u8, std::string::String)>,
+}
+
+impl Ft8Head {
+    fn of(a: Vec<u8>) -> Self {
+        assert_eq!(a[0], ft8w::VERSION);
+        let u32_at = |i: usize| u32::from_le_bytes(a[i..i + 4].try_into().unwrap());
+        let first = u32_at(33);
+        let mut rows = Vec::new();
+        let mut b = &a[ft8w::HEAD..];
+        while !b.is_empty() {
+            let n = b[8] as usize;
+            rows.push((first + u32::from(b[0]), b[1], text(&b[9..9 + n]).into()));
+            b = &b[9 + n..];
+        }
+        let call = text(&a[21..33]).trim_end_matches('\0').into();
+        Ft8Head { flags: u16::from_le_bytes([a[1], a[2]]), band: a[3], ft4: a[4] == 1, auto: a[5], cq: a[6], ended: a[20], call, next: u32_at(37), rows }
+    }
+    fn is(&self, f: u16) -> bool {
+        self.flags & f != 0
+    }
+}
+
+use ferrite_core::link::ft8 as ft8w;
+
+fn id_op(op: u8, id: u32) -> Vec<u8> {
+    let mut p = std::vec![op];
+    p.extend(id.to_le_bytes());
+    p
+}
+
+/// FT8 from a phone: opened from home on a band and mode, the list read row by row, each row once.
+#[test]
+fn ft8_opened_and_read() {
+    let mut pc = Pc::tx();
+    pc.app.set.set_callsign(b"IU2VTM");
+    let h = pc.ft8_ask(&[]);
+    assert!(!h.is(ft8w::UP) && !h.is(ft8w::CAN_TX) && h.rows.is_empty());
+    assert_eq!(pc.ft8_no(&[ft8w::CQ, ft8w::CQ_SOON]), "open FT8 first");
+    let h = pc.ft8_ask(&[ft8w::OPEN, 11, 1]);
+    assert!(h.is(ft8w::UP) && h.ft4 && h.band == 11);
+    assert!(pc.cmds().iter().any(|c| matches!(c, RadioCmd::Ft8Rx { freq: 2_818_000, .. })), "the FT4 dial of 10 m");
+    assert!(!pc.ft8_ask(&[ft8w::OPEN, ft8w::KEEP, 0]).ft4);
+    pc.app.sat_clock(Some(1_800_000_000), false, None);
+    pc.pass(50, &LiveAll::default());
+    pc.hear("CQ DL1ABC JO62", 9_000);
+    pc.hear("IU2VTM EA4XYZ IN80", 12_000);
+    let h = pc.ft8_ask(&id_op(ft8w::READ, 0));
+    assert!(h.is(ft8w::CLOCK) && h.is(ft8w::CAN_TX));
+    let t: Vec<_> = h.rows.iter().filter(|r| !r.2.is_empty()).map(|r| (r.1 & ft8w::ROW_TO_ME, r.2.as_str())).collect();
+    assert_eq!(t, [(0, "CQ DL1ABC JO62"), (ft8w::ROW_TO_ME, "IU2VTM EA4XYZ IN80")]);
+    // nothing new: no rows; a full list drops its oldest rows, and the numbers go on
+    let (from, n) = (h.next, h.rows.len() as u32);
+    assert!(pc.ft8_ask(&id_op(ft8w::READ, from)).rows.is_empty());
+    let calls = ["CQ G4AAA IO91", "CQ G4AAB IO91", "CQ G4AAC IO91", "CQ G4AAD IO91"];
+    for k in 0..24u16 {
+        pc.hear(calls[k as usize % 4], 5_000);
+        if k % 4 == 3 {
+            pc.pass(15_000, &LiveAll::default());
+        }
+    }
+    let mut at = from;
+    for _ in 0..8 {
+        let h = pc.ft8_ask(&id_op(ft8w::READ, at));
+        let Some(last) = h.rows.last() else { break };
+        assert!(h.rows.iter().all(|r| r.0 >= at));
+        at = last.0 + 1;
+    }
+    assert!(at > from + 24 && at > n + 16, "read to the end: {at}");
+    for p in [&[ft8w::OPEN, 19, 0][..], &[ft8w::OPEN, 0, 2], &[ft8w::CQ, 4], &[ft8w::AUTO, 4], &[9], &[ft8w::ANSWER, 0]] {
+        assert_eq!(pc.ask(msg::FT8, p).0, Status::BadArg as u8, "{p:?}");
+    }
+}
+
+/// An answer from the phone goes out as OK's does, and lasts while the phone goes on asking.
+#[test]
+fn ft8_answer_needs_the_phone() {
+    let mut pc = Pc::ft8();
+    let h = pc.ft8_ask(&id_op(ft8w::READ, 0));
+    let id = h.rows.iter().find(|r| r.2.starts_with("CQ")).unwrap().0;
+    assert_eq!(pc.ft8_no(&id_op(ft8w::ANSWER, id + 50)), "that line is gone");
+    let h = pc.ft8_ask(&id_op(ft8w::ANSWER, id));
+    assert!(h.is(ft8w::YOURS) && h.is(ft8w::ACTIVE));
+    assert_eq!(h.call, "DL1ABC");
+    let mut sent = false;
+    for _ in 0..32 {
+        pc.pass(1_000, &LiveAll::default());
+        pc.app.radio.lease_at = pc.now;
+        sent |= pc.sent();
+        pc.ft8_ask(&[]);
+    }
+    assert!(sent, "sent in its period");
+    assert!(pc.ft8_ask(&[]).is(ft8w::YOURS), "held while the phone asks");
+    // the phone goes quiet: all of it stops, the auto level too
+    pc.pass(ft8w::KEEPALIVE_MS + 500, &LiveAll::default());
+    assert!(!pc.ft8_busy());
+    let h = pc.ft8_ask(&[]);
+    assert!(!h.is(ft8w::YOURS) && !h.is(ft8w::ACTIVE));
+    assert_eq!(h.ended, ft8w::END_KEEPALIVE);
+}
+
+/// A whole contact from the phone: logged, and told as done once the 73 is out, while the radio stays with the station.
+#[test]
+fn ft8_contact_is_told_as_done() {
+    let mut pc = Pc::ft8();
+    let h = pc.ft8_ask(&id_op(ft8w::READ, 0));
+    let id = h.rows.iter().find(|r| r.2.starts_with("CQ")).unwrap().0;
+    pc.ft8_ask(&id_op(ft8w::ANSWER, id));
+    let mut live = LiveAll::default();
+    let mut n = 0u8;
+    for (heard, done) in [("IU2VTM DL1ABC -12", false), ("IU2VTM DL1ABC RR73", false), ("", true)] {
+        let mut t = 0;
+        loop {
+            live.mode = ferrite_core::msg::ModeLive::Ft8 { freq: 0, rssi: 0, si4732: false, loading: 255, tx: false, tx_done: n };
+            pc.app.radio.lease_at = pc.now;
+            pc.pass(500, &live);
+            let h = pc.ft8_ask(&[]);
+            assert!(!h.is(ft8w::DONE), "not before its frame is sent");
+            if h.is(ft8w::ON_AIR) {
+                break;
+            }
+            t += 1;
+            assert!(t < 80, "no frame before {heard:?}");
+        }
+        for _ in 0..28 {
+            pc.app.radio.lease_at = pc.now;
+            pc.pass(500, &live);
+            pc.ft8_ask(&[]);
+        }
+        n += 1; // sent
+        live.mode = ferrite_core::msg::ModeLive::Ft8 { freq: 0, rssi: 0, si4732: false, loading: 255, tx: false, tx_done: n };
+        pc.app.radio.lease_at = pc.now;
+        pc.pass(4_000, &live);
+        if !heard.is_empty() {
+            pc.hear(heard, 9_000);
+        }
+        let h = pc.ft8_ask(&[]);
+        assert_eq!((h.is(ft8w::DONE), h.is(ft8w::ACTIVE), h.is(ft8w::YOURS)), (done, true, true), "{heard:?}");
+    }
+    let q = crate::data::Data::ft8_qso(pc.st.data(), 0).expect("logged");
+    assert!(!q.doubtful && q.peer_call.as_bytes() == b"DL1ABC");
+}
+
+/// CQ from the phone; its frame is cut when the phone goes, and nothing starts again by itself.
+#[test]
+fn ft8_cq_is_cut_when_the_phone_goes() {
+    let mut pc = Pc::ft8();
+    let h = pc.ft8_ask(&[ft8w::CQ, ft8w::CQ_SOON]);
+    assert!(h.cq != 0 && h.auto == 1 && h.is(ft8w::YOURS));
+    let mut t = 0;
+    while !pc.ft8_ask(&[]).is(ft8w::ON_AIR) {
+        pc.pass(500, &LiveAll::default());
+        t += 1;
+        assert!(t < 64, "on air within two periods");
+    }
+    pc.cmds();
+    pc.link.set_port(false, 115_200); // the session is over
+    pc.pass(100, &LiveAll::default());
+    assert!(pc.cmds().iter().any(|c| matches!(c, RadioCmd::Ft8Tx { elapsed_ms: 0, audio_hz: 0, .. })), "cut");
+    pc.pass(40_000, &LiveAll::default());
+    assert!(!pc.sent() && !pc.ft8_busy());
+    let h = pc.ft8_ask(&[]);
+    assert_eq!((h.ended, h.auto, h.cq), (ft8w::END_SESSION, 0, 0));
+}
+
+/// A person at the radio wins: PTT or BACK stop the phone's CQ whole; OK makes the contact theirs.
+#[test]
+fn ft8_the_radio_wins() {
+    for k in [Key::Ptt(ferrite_core::keys::PTT_A), Key::Ptt(ferrite_core::keys::PTT_B), Key::Exit, Key::Right, Key::Hash] {
+        let mut pc = Pc::ft8();
+        pc.ft8_ask(&[ft8w::CQ, ft8w::CQ_EVEN]);
+        pc.key(k);
+        assert!(!pc.ft8_busy(), "{k:?}");
+        let h = pc.ft8_ask(&[]);
+        assert_eq!((h.ended, h.auto, h.cq), (ft8w::END_RADIO, 0, 0), "{k:?}");
+        assert!(h.is(ft8w::UP));
+    }
+    let mut pc = Pc::ft8();
+    pc.ft8_ask(&[ft8w::AUTO, 1]);
+    pc.key(Key::Menu);
+    pc.pass(ft8w::KEEPALIVE_MS + 500, &LiveAll::default());
+    assert!(pc.ft8_busy(), "the person's own contact goes on without the phone");
+}
+
+/// The phone's stop ends everything; the radio's checks hold for it too.
+#[test]
+fn ft8_stop_and_refusals() {
+    let mut pc = Pc::ft8();
+    pc.ft8_ask(&[ft8w::CQ, ft8w::CQ_ODD]);
+    let h = pc.ft8_ask(&[ft8w::STOP]);
+    assert!(!h.is(ft8w::ACTIVE) && h.auto == 0 && h.ended == 0);
+    pc.pass(40_000, &LiveAll::default());
+    assert!(!pc.sent());
+    pc.ft8_ask(&[ft8w::OPEN, 7, ft8w::KEEP]); // 20 m: this radio only hears there
+    assert_eq!(pc.ft8_no(&[ft8w::CQ, ft8w::CQ_SOON]), "Receive only here");
+    pc.ft8_ask(&[ft8w::OPEN, 11, ft8w::KEEP]);
+    pc.app.set.set_callsign(b"");
+    assert_eq!(pc.ft8_no(&[ft8w::AUTO, 1]), "Set callsign");
+    pc.app.set.set_callsign(b"IU2VTM");
+    pc.app.radio.batt_cut = true;
+    assert_eq!(pc.ft8_no(&[ft8w::CQ, ft8w::CQ_SOON]), "Low battery");
+    pc.app.radio.batt_cut = false;
+    pc.app.radio.tx_built = false;
+    assert_eq!(pc.ft8_no(&[ft8w::CQ, ft8w::CQ_SOON]), "Receive-only build");
+}
+
+/// On Bluetooth a PIN lock holds for FT8 as for everything else.
+#[test]
+fn ft8_needs_the_pin_on_bluetooth() {
+    let mut pc = Pc::new(false);
+    (pc.app.set.pin, pc.app.set.pin_len, pc.app.set.pin_mode) = (1234, 4, 1);
+    assert_eq!(pc.ask(msg::FT8, &[]).0, Status::NotAuthorised as u8);
+}
+
+/// A radio on FT8 for the phone app to talk to, over TCP at Bluetooth's pace, on a made-up band where stations call CQ
+/// and answer (android/README.md): `cargo test -p ferrite-app ft8_radio_on_tcp -- --ignored --nocapture`.
+/// `FT8_SECONDS` how long (3600), `FT8_PIN` a PIN lock.
+#[test]
+#[ignore = "a server for the phone app"]
+fn ft8_radio_on_tcp() {
+    use ferrite_core::msg::ModeLive;
+    use std::io::{Read, Write};
+    use std::string::{String, ToString};
+    use std::time::{Duration, Instant};
+    let secs: u64 = std::env::var("FT8_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(3600);
+    let l = std::net::TcpListener::bind("127.0.0.1:7300").unwrap();
+    l.set_nonblocking(true).unwrap();
+    std::println!("listening on 127.0.0.1:7300");
+    let mut pc = Pc::tx();
+    pc.link = Session::new(false);
+    pc.app.set.set_callsign(b"IU2VTM");
+    pc.app.set.ft8_grid = crate::settings::Text(*b"JN45\0\0");
+    if let Ok(pin) = std::env::var("FT8_PIN") {
+        (pc.app.set.pin, pc.app.set.pin_len, pc.app.set.pin_mode) = (pin.parse().unwrap(), pin.len() as u8, 1);
+    }
+    let t0 = Instant::now();
+    let mut live = LiveAll::default();
+    let (mut sock, mut out): (Option<std::net::TcpStream>, std::collections::VecDeque<u8>) = (None, Default::default());
+    let (mut next_out, mut done, mut ends, mut heard_in, mut reply) = (0u32, 0u8, None::<u32>, 0u32, Vec::<String>::new());
+    let (mut said, mut turn, mut clock) = (0u32, 0usize, None::<(u32, u32)>);
+    const CQS: [(&str, u16, i8); 10] = [
+        ("CQ DL1ABC JO62", 9_000, -9), ("CQ EA4XYZ IN80", 12_000, 3), ("CQ K1ABC FN42", 23_000, -20), ("CQ POTA G4XYZ IO91", 21_000, -18),
+        ("CQ JA1ABC PM95", 7_000, -21), ("F4XYZ SP1ABC -12", 15_000, -15), ("CQ PY2ABC GG66", 17_500, -14), ("CQ SM0ABC JO89", 5_500, -4),
+        ("CQ ZS6ABC KG44", 19_000, -17), ("CQ UA3ABC KO85", 11_000, -6),
+    ];
+    while t0.elapsed() < Duration::from_secs(secs) {
+        std::thread::sleep(Duration::from_millis(5));
+        pc.now = 1_000 + t0.elapsed().as_millis() as u32;
+        if let Ok((s, a)) = l.accept() {
+            std::println!("connected: {a}");
+            s.set_nonblocking(true).unwrap();
+            out.clear();
+            sock = Some(s);
+        }
+        if let Some(s) = &mut sock {
+            let mut b = [0u8; 256];
+            match s.read(&mut b) {
+                Ok(0) => {
+                    std::println!("disconnected");
+                    sock = None;
+                }
+                Ok(n) => b[..n].iter().for_each(|&c| {
+                    if pc.link.ready() {
+                        pc.link.feed(c, pc.now)
+                    }
+                }),
+                Err(_) => {}
+            }
+        }
+        if let Some(u) = pc.app.take_clock_set() {
+            clock = Some((u, pc.now));
+        }
+        pc.app.sat_clock_from(clock, false, None);
+        pc.app.radio.lease_at = pc.now;
+        live.mode = ModeLive::Ft8 { freq: 0, rssi: 0, si4732: false, loading: 255, tx: ends.is_some(), tx_done: done };
+        pc.app.tick(pc.now, &live, &pc.st);
+        let mut w = Wire(Vec::new());
+        if out.is_empty() {
+            pc.link.poll(&mut pc.app, &pc.st, &Device::default(), &live, pc.now, &mut w);
+            out.extend(w.0);
+        }
+        // the module's pace: 20 bytes, then a gap
+        if !out.is_empty() && pc.now >= next_out {
+            let b: Vec<u8> = (0..20).filter_map(|_| out.pop_front()).collect();
+            next_out = pc.now + 70;
+            if let Some(s) = &mut sock {
+                let _ = s.write_all(&b);
+            }
+        }
+        while let Some(wr) = pc.app.pop_write() {
+            pc.st.apply(wr);
+        }
+        let Some(s) = crate::ft8::view(&pc.app) else {
+            pc.cmds();
+            continue;
+        };
+        let p = s.mode.proto();
+        let (sec, ms) = crate::ft8::utc_clock(&pc.app, pc.st.data());
+        let (slot, into) = p.at(sec, ms);
+        for c in pc.cmds() {
+            if let RadioCmd::Ft8Tx { elapsed_ms, audio_hz, .. } = c {
+                if (elapsed_ms, audio_hz) == (0, 0) {
+                    std::println!("{:02}.{:03} TX cut", sec % 60, ms);
+                    ends = None;
+                } else {
+                    heard_in = slot; // deaf while we send
+                    ends = Some(pc.now + u32::from(p.end_ms) - u32::from(elapsed_ms) - 500);
+                    let l = pc.st.data().ft8().unwrap();
+                    let me = (0..l.len()).rev().find_map(|i| match l.at(i) {
+                        Some(crate::ft8::Item::Tx { text: t, len, .. }) => Some(text(&t[..len as usize]).to_string()),
+                        _ => None,
+                    });
+                    let me = me.unwrap_or_default();
+                    std::println!("{:02}.{:03} TX {me}", sec % 60, ms);
+                    let t: Vec<&str> = me.split(' ').collect();
+                    reply = match t[..] {
+                        ["CQ", ..] => std::vec!["IU2VTM OK1ABC JO70".into()],
+                        [to, _, x] if x.starts_with("R-") || x.starts_with("R+") => std::vec![std::format!("IU2VTM {to} RR73")],
+                        [to, _, x] if x.starts_with('-') || x.starts_with('+') => std::vec![std::format!("IU2VTM {to} R-07")],
+                        [to, _, "RR73" | "RRR"] => std::vec![std::format!("IU2VTM {to} 73")],
+                        [_, _, "73"] => std::vec![],
+                        [to, ..] => std::vec![std::format!("IU2VTM {to} -12")],
+                        _ => std::vec![],
+                    };
+                }
+            }
+        }
+        if ends.is_some_and(|e| pc.now >= e) {
+            (ends, done) = (None, done.wrapping_add(1));
+        }
+        // near the end of each period we don't send in, what was heard in it
+        if pc.app.sat_now().is_some() && into + 1_500 > u32::from(p.end_ms) && slot != heard_in && ends.is_none() && !s.tx {
+            heard_in = slot;
+            for m in core::mem::take(&mut reply) {
+                std::println!("{:02}.{:03} RX {m}", sec % 60, ms);
+                pc.app.ft8_heard(&pc.st, &encode(&m), 13_000, -11, 6, 10);
+            }
+            said += 1;
+            for _ in 0..1 + said % 3 {
+                let (t, hz, snr) = CQS[turn % CQS.len()];
+                turn += 1;
+                pc.app.ft8_heard(&pc.st, &encode(t), hz, snr, 6, 10);
+            }
+        }
+    }
+}
+
+fn encode(t: &str) -> [u8; 10] {
+    ferrite_core::uft8::encode_message(t, &mut ferrite_core::uft8::NoHash).unwrap()
+}

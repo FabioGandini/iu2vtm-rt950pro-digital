@@ -206,6 +206,11 @@ pub mod msg {
     /// (`SUBSCRIBE` 0) or is quiet for [`super::event::QUIET_MS`]; the scope it opened then closes. `invalid` and the
     /// reason when it can't.
     pub const SCOPE: u8 = 0x3C;
+    /// FT8 and FT4 from a phone ([`super::ft8`]): an op and its arguments; none, or [`super::ft8::READ`] and the row to
+    /// read from (u32), reads. Every answer is [`super::ft8`]'s head, a read's then the rows; `invalid` and the reason
+    /// when it can't (nothing changed). What a session starts transmitting, it holds: it stops when that session
+    /// asks nothing for [`super::ft8::KEEPALIVE_MS`], ends, or a person uses the radio's own PTT or FT8 keys.
+    pub const FT8: u8 = 0x3D;
     /// Events this session wants pushed (LINK-46): a [`super::event`] mask (0 ends them), then optionally the UI's
     /// least gap in 100 ms units and flags ([`super::event::RENEW`]). Answer: the mask, the Live View dictionary's
     /// version, the next UI sequence number.
@@ -264,6 +269,72 @@ pub mod msg {
     /// The SI4732's SSB patch into a radio already on Ferrite (HF-18, LINK-8, LINK-73; [`super::ssb`]): Console takes
     /// it from the owner's stock .BTF and sends it in records; only the store writer writes it, to its own region.
     pub const SSB_WRITE: u8 = 0x64;
+}
+
+/// `FT8`'s ops and its head.
+///
+/// The head, [`ft8::HEAD`] bytes: [`ft8::VERSION`], flags (u16), the band's index, the mode (0 FT8, 1 FT4), the auto
+/// level (0-3), CQ (0 off, 1 even, 2 odd), the CQs left, the dial (u32, 10 Hz), the transmit tone (u16, Hz), UTC (u32
+/// seconds, u16 ms; 0 without a clock), why the last remote transmission ended, the station being worked (12 bytes,
+/// 0-padded), the first row held (u32), the next row to come (u32). A read adds, for each row from the one asked:
+/// its number less the first row's (u8), flags (u8), SNR (i8, dB), DT (i8, 0.1 s), tone (u16, Hz), period (u16, the low
+/// bits of UTC over the mode's period), text (length, bytes); as many as fit. Rows are numbered from power-on.
+pub mod ft8 {
+    pub const VERSION: u8 = 1;
+    pub const HEAD: usize = 41;
+    pub const CALL_LEN: usize = 12;
+
+    /// Row number (u32): the head, then the rows from it on.
+    pub const READ: u8 = 0;
+    /// Band index (u8, 0xFF keeps it), mode (u8: 0 FT8, 1 FT4, 0xFF keeps it): the radio's FT8 screen opens from home,
+    /// or changes. A change stops what is being sent, as its keys do.
+    pub const OPEN: u8 = 1;
+    /// Row number (u32): answer that station, as OK on its line does.
+    pub const ANSWER: u8 = 2;
+    /// [`CQ_OFF`], [`CQ_EVEN`], [`CQ_ODD`] or [`CQ_SOON`], the period that comes first.
+    pub const CQ: u8 = 3;
+    /// The auto level (u8, 0-3: off, answer callers, full, by priority), as PTT B steps it.
+    pub const AUTO: u8 = 4;
+    /// Stop everything: the frame on air, CQ, the contact and the auto level.
+    pub const STOP: u8 = 5;
+
+    pub const CQ_OFF: u8 = 0;
+    pub const CQ_EVEN: u8 = 1;
+    pub const CQ_ODD: u8 = 2;
+    pub const CQ_SOON: u8 = 3;
+
+    pub const KEEP: u8 = 0xFF;
+    /// The session holding what is sent must ask something this often. Bluetooth loses a second or two now and then.
+    pub const KEEPALIVE_MS: u32 = 8_000;
+
+    /// The head's flags: the FT8 screen is up and receiving.
+    pub const UP: u16 = 1;
+    /// A frame is on air.
+    pub const ON_AIR: u16 = 2;
+    pub const CLOCK: u16 = 4;
+    /// This radio, its callsign and this band can transmit FT8 now.
+    pub const CAN_TX: u16 = 8;
+    /// This session holds what is being sent.
+    pub const YOURS: u16 = 16;
+    /// A reply, a CQ or a contact is waiting or going on.
+    pub const ACTIVE: u16 = 32;
+    /// Dry TX: nothing really goes out.
+    pub const DRY: u16 = 64;
+    /// The contact with the call below is complete and logged: nothing waits to go out for it, and the radio only
+    /// stays with that station in case it repeats.
+    pub const DONE: u16 = 128;
+
+    /// A row's flags: our own frame, a period's title (no text), the odd period, to us.
+    pub const ROW_TX: u8 = 1;
+    pub const ROW_TITLE: u8 = 2;
+    pub const ROW_ODD: u8 = 4;
+    pub const ROW_TO_ME: u8 = 8;
+
+    /// Why it ended: nothing ended, no word from the phone, the session closed, a person at the radio.
+    pub const END_NONE: u8 = 0;
+    pub const END_KEEPALIVE: u8 = 1;
+    pub const END_SESSION: u8 = 2;
+    pub const END_RADIO: u8 = 3;
 }
 
 /// `DATA_READ` and `DATA_WRITE` (LINK-59 – LINK-62, decision 333): their ops and limits. Both refuse calibration

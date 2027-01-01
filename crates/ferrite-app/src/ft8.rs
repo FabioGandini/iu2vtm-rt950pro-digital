@@ -210,6 +210,8 @@ struct Inner {
     /// FNV-1a tags of `msg`. The last `this_slot` rows are the current dedup window.
     tag: [u32; KEEP],
     ver: u32,
+    /// Rows dropped since power-on: row `i` is number `base + i` to a phone, for good.
+    base: u32,
     n: u8,
     this_slot: u8,
 
@@ -224,6 +226,8 @@ struct Inner {
     last_tx_done: u8,
     tx_done_primed: bool,
     decided_slot: u32,
+    /// The contact with the engine's station went into the log; a new one's first frames clear it.
+    over: bool,
 }
 
 /// Decodes, TX entries, callsign hash ring, and `ft8d` QSO engine. RAM only (lives in `STORE_MEM`).
@@ -244,6 +248,7 @@ impl Ft8Live {
             msg: [Msg::EMPTY; KEEP],
             tag: [0; KEEP],
             ver: 0,
+            base: 0,
             n: 0,
             this_slot: 0,
             engine: Ft8Engine::new(),
@@ -256,6 +261,7 @@ impl Ft8Live {
             last_tx_done: 0,
             tx_done_primed: false,
             decided_slot: 0,
+            over: false,
         }))
     }
 
@@ -327,6 +333,42 @@ impl Ft8Live {
         })
     }
 
+    /// The first row's number and the next one's to come (the link's, for good).
+    pub fn rows(&self) -> (u32, u32) {
+        let s = self.0.borrow();
+        (s.base, s.base.wrapping_add(u32::from(s.n)))
+    }
+
+    /// Row number `id`, while it is held.
+    pub fn row(&self, id: u32) -> Option<Item> {
+        let (first, next) = self.rows();
+        (first..next).contains(&id).then(|| self.at((id - first) as u16)).flatten()
+    }
+
+    /// The period a row is of (the low bits), and whether it is an odd one.
+    pub(crate) fn period(&self, id: u32) -> (u16, bool) {
+        let s = self.0.borrow();
+        let m = &s.msg[(id.wrapping_sub(s.base) as usize).min(KEEP - 1)];
+        (m.slot_id, m.slot_id & 1 != 0)
+    }
+
+    /// The station being answered or worked.
+    pub(crate) fn working(&self) -> ferrite_core::ft8qso::StrBuf<12> {
+        let s = self.0.borrow();
+        match s.pending_tx {
+            Some((_, ref r)) if !r.is_cq => r.tx_call,
+            _ if s.engine.has_target => s.engine.target_call,
+            _ if s.in_flight.is_some_and(|f| !f.resp.is_cq) => s.in_flight.map_or(ferrite_core::ft8qso::StrBuf::EMPTY, |f| f.resp.tx_call),
+            _ => ferrite_core::ft8qso::StrBuf::EMPTY,
+        }
+    }
+
+    /// The contact with [`Ft8Live::working`]'s station is over and logged, its last frame sent.
+    pub(crate) fn done(&self) -> bool {
+        let s = self.0.borrow();
+        s.in_flight.is_none() && s.pending_tx.as_ref().is_none_or(|(_, r)| r.is_cq) && s.engine.has_target && s.over
+    }
+
     /// The square of a station in the list: the newest line it gave one in.
     pub fn grid_of(&self, call: &[u8]) -> Option<[u8; 4]> {
         let s = self.0.borrow();
@@ -379,6 +421,7 @@ impl Ft8Live {
     /// Drop the list. The callsign hash stays, so a later hashed call can still be resolved.
     pub fn clear(&self) {
         let mut s = self.0.borrow_mut();
+        s.base = s.base.wrapping_add(u32::from(s.n));
         s.msg = [Msg::EMPTY; KEEP];
         s.tag = [0; KEEP];
         s.n = 0;
@@ -575,6 +618,7 @@ fn append(s: &mut Inner, row: Msg, tag: u32, in_window: bool) {
             s.this_slot -= 1;
         }
         s.n -= 1;
+        s.base = s.base.wrapping_add(1);
     }
     let i = s.n as usize;
     s.msg[i] = row;
@@ -676,44 +720,43 @@ pub fn encode_structured(text: &str, hash: &mut CallHashTable<HASH_CAP>) -> Opti
 
 /// Validate that the configured local callsign is present and encodable as a structured FT8 callsign.
 pub(crate) fn check_tx_preconditions(app: &mut App, s: Ft8, data: &dyn Data) -> bool {
+    let why = tx_refusal(app, s, data);
+    if let Some(why) = why {
+        app.show_toast(b"FT8", why.as_bytes(), false);
+    }
+    why.is_none()
+}
+
+/// Why FT8 can't be sent from here, as the toast says it.
+pub(crate) fn tx_refusal(app: &App, s: Ft8, data: &dyn Data) -> Option<&'static str> {
     if !app.radio.tx_built {
-        app.show_toast(b"FT8", b"Receive-only build", false);
-        return false;
+        return Some("Receive-only build");
     }
     if app.sat_now().is_none() {
-        app.show_toast(b"FT8", b"Waiting for clock", false);
-        return false;
+        return Some("Waiting for clock");
     }
     if app.set.callsign.is_empty() {
-        app.show_toast(b"FT8", b"Set callsign", false);
-        return false;
+        return Some("Set callsign");
     }
     let (freq, _) = dial(&s);
     if freq < mhz(18) {
-        app.show_toast(b"FT8", b"Receive only here", false);
-        return false;
+        return Some("Receive only here");
     }
     if app.radio.batt_cut {
-        app.show_toast(b"FT8", b"Low battery", false);
-        return false;
+        return Some("Low battery");
     }
     // Check that local callsign encodes structurally as CQ <CALL> [<GRID4>].
     let cq = build_cq_msg(app.set.callsign.as_bytes(), effective_grid4(app, data));
     let mut probe = CallHashTable::<HASH_CAP>::new();
     if encode_structured(cq.as_str(), &mut probe).is_none() {
-        app.show_toast(b"FT8", b"Bad FT8 call", false);
-        return false;
+        return Some("Bad FT8 call");
     }
-    true
+    None
 }
 
 /// UTC now as (unix seconds, milliseconds within that second).
 pub fn utc_clock(app: &App, _data: &dyn Data) -> (u32, u16) {
-    if let Some((sec, at)) = app.sat.utc {
-        let elapsed = app.now.wrapping_sub(at);
-        return (sec.wrapping_add(elapsed / 1000), (elapsed % 1000) as u16);
-    }
-    (app.now / 1000, (app.now % 1000) as u16)
+    app.utc_ms().unwrap_or((app.now / 1000, (app.now % 1000) as u16))
 }
 
 /// The FT8 screen up now, or the one BACK returns to.
@@ -745,6 +788,9 @@ fn drain_records(out: &EngineOut, data: &dyn Data, live: &Ft8Live, app: &App, s:
     for r in out.records() {
         data.request(Op::PutFt8Qso(*r));
         if !r.doubtful {
+            let mut inner = live.0.borrow_mut();
+            inner.over |= inner.engine.has_target && ferrite_core::ft8qso::ieq(r.peer_call.as_bytes(), inner.engine.target_call.as_bytes());
+            drop(inner);
             completed = true;
         }
     }
@@ -849,6 +895,7 @@ fn launch_pending_now(app: &mut App, data: &dyn Data, cur_slot: u32, elapsed_ms:
     {
         let mut inner = live.0.borrow_mut();
         inner.pending_tx = None;
+        inner.over &= resp.is_cq || resp.tx_order >= 5;
         inner.in_flight = Some(InFlight { resp, tx_hz: audio_hz, start_elapsed_ms: elapsed_ms as u16 });
         inner.ver = inner.ver.wrapping_add(1);
     }
@@ -892,6 +939,12 @@ pub(crate) fn on_ptt_a(s: Ft8, app: &mut App, data: &dyn Data) {
     }
     let (sec, ms) = utc_clock(app, data);
     let cur_odd = s.mode.proto().at(sec, ms).0 & 1 != 0;
+    start_cq(s, app, data, cur_odd);
+}
+
+/// CQ in the odd or the even periods, answering who calls (Auto RES).
+pub(crate) fn start_cq(s: Ft8, app: &mut App, data: &dyn Data, cur_odd: bool) {
+    let Some(live) = data.ft8() else { return };
     let cq_msg = build_cq_msg(app.set.callsign.as_bytes(), effective_grid4(app, data));
     if cq_msg.is_empty() {
         return;
@@ -925,9 +978,15 @@ pub(crate) fn on_ptt_a(s: Ft8, app: &mut App, data: &dyn Data) {
 /// `PTT2` (`PTT_B`): cycle Auto level `OFF -> RES -> FULL -> PRE -> OFF` (mirrors `ctrl.c:178` `qso_setting_changed`).
 pub(crate) fn on_ptt_b(app: &mut App, data: &dyn Data) {
     let Some(live) = data.ft8() else { return };
-    let next = {
+    let next = live.auto_level().next();
+    set_auto(app, data, next);
+}
+
+/// The auto level, from the start: no CQ, no contact going on.
+pub(crate) fn set_auto(app: &mut App, data: &dyn Data, next: AutoLevel) {
+    let Some(live) = data.ft8() else { return };
+    {
         let mut inner = live.0.borrow_mut();
-        let next = inner.auto_level.next();
         inner.auto_level = next;
         inner.cq_state = CqState::Off;
         inner.cq_repeats = 0;
@@ -935,8 +994,7 @@ pub(crate) fn on_ptt_b(app: &mut App, data: &dyn Data) {
         inner.pending_tx = None;
         inner.engine.clear_decision_state();
         inner.ver = inner.ver.wrapping_add(1);
-        next
-    };
+    }
     let mut msg = ferrite_ui::text::Buf::<16>::new();
     msg.push(b"Auto: ");
     msg.push(next.short().as_bytes());
@@ -945,13 +1003,20 @@ pub(crate) fn on_ptt_b(app: &mut App, data: &dyn Data) {
 
 /// Short `OK` on a highlighted `Item::Heard` row (mirrors `slot_loop.c:1024` `on_ctrl_click`).
 pub(crate) fn on_click_row(s: Ft8, app: &mut App, data: &dyn Data) {
-    let Some(live) = data.ft8() else { return };
-    let Some(Item::Heard(h)) = live.at(s.cur.sel) else {
+    let Some(Item::Heard(h)) = data.ft8().and_then(|l| l.at(s.cur.sel)) else {
         return;
     };
     if !check_tx_preconditions(app, s, data) {
         return;
     }
+    if !answer(s, app, data, &h) {
+        app.show_toast(b"FT8", b"Invalid message", false);
+    }
+}
+
+/// Answer the station that sent `h`. False for a line nobody can answer.
+pub(crate) fn answer(s: Ft8, app: &mut App, data: &dyn Data, h: &Heard) -> bool {
+    let Some(live) = data.ft8() else { return false };
     let (sec, _) = utc_clock(app, data);
     let (freq, _) = dial(&s);
     let ctx = QsoCtx {
@@ -977,8 +1042,87 @@ pub(crate) fn on_click_row(s: Ft8, app: &mut App, data: &dyn Data) {
     if let Some(resp) = out.tx {
         schedule_tx(app, data, resp, false);
         filter_note(app, freq);
+        true
     } else {
-        app.show_toast(b"FT8", b"Invalid message", false);
+        false
+    }
+}
+
+/// The frame on air, CQ, the contact and the auto level, all stopped.
+pub(crate) fn stop_all(app: &mut App, data: &dyn Data) {
+    if let Some(live) = data.ft8() {
+        live.cancel_all();
+        live.0.borrow_mut().auto_level = AutoLevel::Off;
+    }
+    let Some(s) = view(app) else { return };
+    if s.tx {
+        app.out.push(RadioCmd::Ft8Tx { elapsed_ms: 0, audio_hz: 0, power: 0 });
+        write_view(app, Ft8 { tx: false, ..s });
+        bump_seq(app, data);
+    }
+}
+
+/// Another band, or FT8 for FT4: what is being sent stops first.
+pub(crate) fn set_dial(app: &mut App, data: &dyn Data, band: u8, mode: Ft8Mode) {
+    let Some(s) = view(app) else { return };
+    if s.tx {
+        app.out.push(RadioCmd::Ft8Tx { elapsed_ms: 0, audio_hz: 0, power: 0 });
+    }
+    if let Some(live) = data.ft8() {
+        live.cancel_all();
+    }
+    // Every band starts on USB. The decoder slot resets with the dial.
+    let lsb = s.lsb && band == s.band;
+    write_view(app, Ft8 { band, mode, lsb, tx: false, primed: s.primed && mode == s.mode, ..s });
+    bump_seq(app, data);
+    retitle(app, data);
+    crate::screens::ft8::send_rx(app);
+}
+
+// ---- FT8 from a phone (the link's `FT8`) ----
+
+/// What a link session holds: it started a CQ, an answer or the auto level, and must go on asking. `by` is the
+/// session ([`crate::remote::BY_CABLE`], [`crate::remote::BY_BT`]) + 1, 0 none; `ended` why the last one stopped.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Held {
+    pub by: u8,
+    pub ended: u8,
+    pub last: u32,
+}
+
+/// Something is being sent, waits to be, or would be by itself.
+pub(crate) fn active(app: &App, data: &dyn Data) -> bool {
+    view(app).is_some_and(|s| s.tx) || data.ft8().is_some_and(|l| l.has_pending_or_target() || l.auto_level() != AutoLevel::Off)
+}
+
+/// What the phone started ends, and why (the link's `ft8::END_*`). True when there was something.
+#[inline(never)]
+pub(crate) fn held_end(app: &mut App, data: &dyn Data, why: u8) -> bool {
+    if app.ft8_held.by == 0 {
+        return false;
+    }
+    app.ft8_held = Held { by: 0, ended: why, last: app.now };
+    stop_all(app, data);
+    let body: &[u8] = match why {
+        ferrite_core::link::ft8::END_KEEPALIVE => b"phone lost",
+        ferrite_core::link::ft8::END_SESSION => b"phone gone",
+        _ => b"Stopped",
+    };
+    app.show_toast(b"FT8", body, false);
+    true
+}
+
+/// Every tick: a phone that no longer asks loses what it holds, and so does one whose screen was left.
+pub(crate) fn held_tick(app: &mut App, data: &dyn Data) {
+    if app.ft8_held.by == 0 {
+        return;
+    }
+    if view(app).is_none() {
+        held_end(app, data, ferrite_core::link::ft8::END_RADIO);
+    } else if app.now.wrapping_sub(app.ft8_held.last) >= ferrite_core::link::ft8::KEEPALIVE_MS {
+        held_end(app, data, ferrite_core::link::ft8::END_KEEPALIVE);
+    } else if !active(app, data) {
+        app.ft8_held.by = 0; // the contact is over
     }
 }
 
@@ -1150,6 +1294,7 @@ fn run_slot_end_decide(app: &mut App, data: &dyn Data, s: Ft8, prev_slot: u32, c
 
 /// A 15 s boundary crossed: commit finished TX, bump `seq`, run `ft8d` slot-end decision, and launch due TX.
 pub fn slot_tick(app: &mut App, live_all: &LiveAll, data: &dyn Data) {
+    held_tick(app, data); // before anything is launched
     let Some(mut s) = view(app) else { return };
     let (sec, ms) = utc_clock(app, data);
     let (slot, into_ms) = s.mode.proto().at(sec, ms);
